@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SloMo replay</title>
+<meta name="description" content="Touch the replay to slow it down. Move a little to the left to rewind.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070B12">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SloMo">
+<meta property="og:title" content="SloMo replay">
+<meta property="og:description" content="Touch the replay to slow it down. Move a little to the left to rewind.">
+<meta property="og:image" content="https://slomo.tech/share.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://slomo-api.george-951.workers.dev" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Follows slide 8 of the deck ("The replay page") and the Website colours in the Figma file SloMo Master. */
+:root {
+  --night: #070B12;
+  --text: #F4F6FA;
+  --muted: #C9D1DD;
+  --lime: #DAF24A;
+  --ink: #070B12;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --top: max(14px, env(safe-area-inset-top, 0px));
+  --bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  --side: max(16px, env(safe-area-inset-left, 0px));
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--night); color: var(--text); font-family: var(--font); -webkit-text-size-adjust: 100%; }
+body { overflow: hidden; overscroll-behavior: none; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+
+.stage {
+  position: fixed; inset: 0; overflow: hidden; background: #000;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer;
+}
+.stage:focus-visible { outline: none; }
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage.fit video, .stage.fit canvas { object-fit: contain; }
+.stage canvas { display: none; }
+.stage.engine canvas { display: block; }
+.stage.engine video { visibility: hidden; }
+.poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage.fit .poster { object-fit: contain; }
+.stage.playing .poster { display: none; }
+
+/* Dark at the top and bottom so the words read over any picture. */
+.scrim { position: absolute; left: 0; right: 0; pointer-events: none; }
+.scrim.up { top: 0; height: 190px; background: linear-gradient(rgba(7, 11, 18, 0.78), rgba(7, 11, 18, 0)); }
+.scrim.down { bottom: 0; height: 160px; background: linear-gradient(rgba(7, 11, 18, 0), rgba(7, 11, 18, 0.6)); }
+
+.top { position: absolute; top: var(--top); left: var(--side); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+.brand { font-weight: 700; font-size: 15px; letter-spacing: 0.01em; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand img { display: block; height: 30px; width: auto; }
+.open {
+  pointer-events: auto; display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 999px;
+  background: #fff; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap;
+}
+.sponsor { position: absolute; top: calc(var(--top) + 52px); left: var(--side); pointer-events: none; line-height: 1.25; }
+.sponsor .by { display: block; font-size: 12px; color: var(--muted); }
+.sponsor b { display: block; font-size: 16px; font-weight: 700; }
+.rate {
+  position: absolute; top: calc(var(--top) + 54px); right: max(16px, env(safe-area-inset-right, 0px));
+  padding: 5px 11px; border-radius: 999px; background: rgba(7, 11, 18, 0.72); border: 1px solid rgba(218, 242, 74, 0.5);
+  color: var(--lime); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
+  opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.stage.slow .rate { opacity: 1; }
+
+.ring {
+  position: absolute; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%;
+  border: 3px solid var(--lime); opacity: 0; transform: scale(0.6); transition: opacity 0.18s, transform 0.18s; pointer-events: none;
+}
+.ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #fff; }
+.stage.holding .ring { opacity: 1; transform: scale(1); }
+
+.hint {
+  position: absolute; left: 50%; bottom: calc(var(--bottom) + 96px); transform: translateX(-50%);
+  padding: 9px 16px; border-radius: 999px; background: rgba(7, 11, 18, 0.72); font-size: 14px; font-weight: 600; white-space: nowrap;
+  pointer-events: none; transition: opacity 0.3s;
+}
+.hint.gone { opacity: 0; }
+.sound {
+  position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--bottom) + 38px);
+  width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(7, 11, 18, 0.72); color: var(--text);
+  display: grid; place-items: center; cursor: pointer;
+}
+.sound svg { width: 22px; height: 22px; }
+.sound .on { display: none; }
+.sound[aria-pressed="true"] .on { display: block; }
+.sound[aria-pressed="true"] .off { display: none; }
+.track { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
+.bar { height: 100%; width: 0; background: var(--lime); }
+.flash {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 999px;
+  background: rgba(7, 11, 18, 0.8); font-weight: 600; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+.flash.on { opacity: 1; }
+
+.message {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--night);
+}
+.message h1 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+.message p { margin: 0 0 22px; color: var(--muted); line-height: 1.5; }
+.message a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--lime); color: var(--ink); font-weight: 600; text-decoration: none; }
+.loading { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.25); border-top-color: var(--lime); animation: spin 0.8s linear infinite; }
+.stage.playing .loading { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading { animation: none; } .ring, .hint, .rate, .flash { transition: none; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage" tabindex="0" role="application" aria-label="Replay. Touch it to slow it down, or hold the space bar.">
+  <img class="poster" id="poster" alt="" hidden>
+  <video id="v" playsinline muted loop autoplay preload="auto" disablepictureinpicture crossorigin="anonymous"></video>
+  <canvas id="cv"></canvas>
+  <div class="loading" aria-hidden="true"></div>
+  <div class="scrim up"></div>
+  <div class="scrim down"></div>
+  <div class="ring" id="ring"></div>
+  <div class="flash" id="flash">Back 3 seconds</div>
+  <div class="top">
+    <span class="brand" id="brand"><img src="../logo.svg" alt="SloMo" width="360" height="350"></span>
+    <a class="open" id="open" href="https://slomo.tech/">Open app</a>
+  </div>
+  <div class="sponsor" id="sponsor" hidden><span class="by">Replay sponsored by</span><b id="sponsorName"></b></div>
+  <div class="rate" id="rate" aria-hidden="true">1.00×</div>
+  <div class="hint" id="hint">Touch to slow, pull left to rewind</div>
+  <button class="sound" id="soundBtn" type="button" aria-pressed="false" aria-label="Sound">
+    <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>
+    <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+  </button>
+  <div class="track" aria-hidden="true"><div class="bar" id="bar"></div></div>
+</div>
+<div class="message" id="gone" hidden>
+  <div>
+    <h1>This replay isn't here any more</h1>
+    <p>It may have been taken down by the person who shared it.</p>
+    <a href="https://slomo.tech/">See SloMo</a>
+  </div>
+</div>
+
+<script src="../tts-engine.js"></script>
+<script>
+(function () {
+  // Where the clip comes from, and where "Open app" goes. Until the app is on the App Store the button opens slomo.tech.
+  var API = 'https://slomo-api.george-951.workers.dev';
+  var OPEN_APP = 'https://slomo.tech/';
+  var SLOMO_KEY = 'sm_5e908f8367977fabd93cad5e95f8a7e0';
+
+  var v = document.getElementById('v');
+  var canvas = document.getElementById('cv');
+  var stage = document.getElementById('stage');
+  var ring = document.getElementById('ring');
+  var rateEl = document.getElementById('rate');
+  var bar = document.getElementById('bar');
+  var flash = document.getElementById('flash');
+  var hint = document.getElementById('hint');
+  var soundBtn = document.getElementById('soundBtn');
+  var poster = document.getElementById('poster');
+  document.getElementById('open').href = OPEN_APP;
+
+  var q = new URLSearchParams(location.search);
+  var replayId = q.get('c') || '';
+  var partnerId = q.get('p') || '';
+  var usageKey = SLOMO_KEY;
+
+  function gone() {
+    stage.hidden = true;
+    document.getElementById('gone').hidden = false;
+    document.title = 'Replay not found | SloMo';
+  }
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(replayId)) { gone(); return; }
+
+  var s = { holding: false, hold: 0.25, speed: 1, target: 1, manual: false, mt: 0, paused: false, sound: false, force: false,
+            id: null, x0: 0, y0: 0, t0: 0, dx: 0, dy: 0, key: false, rew: false, turn: 0 };
+
+  // Two ways to show the clip, as on the home page. The engine decodes frames itself and paints them, so touch
+  // answers on the next screen refresh. Where a browser cannot do that, its own video player takes over.
+  var eng = null, srcUrl = '', loadId = 0, audioReady = false, audioTry = 0, noPaint = 0;
+  var canEngine = 'VideoDecoder' in window && 'EncodedVideoChunk' in window && typeof createEngine === 'function';
+
+  function shape(w, h) {
+    if (!w || !h) return;
+    // Upright clips fill the phone. Wide ones are shown whole.
+    stage.classList.toggle('fit', w / h > 0.9);
+  }
+  function useVideo(at) {
+    if (eng) { try { eng.destroy(); } catch (e) {} eng = null; }
+    stage.classList.remove('engine');
+    s.manual = false;
+    v.muted = true; v.src = srcUrl; v.load(); audioReady = true;
+    if (at > 0) v.addEventListener('loadedmetadata', function h() { v.removeEventListener('loadedmetadata', h); try { v.currentTime = at; } catch (e) {} });
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  }
+  function engineFailed() { if (eng) useVideo(eng.time()); }
+  function tryEngine(buf) {
+    var info;
+    try { info = parseMp4(buf); } catch (e) { return Promise.resolve(false); }
+    return VideoDecoder.isConfigSupported({ codec: info.codec, codedWidth: info.width, codedHeight: info.height, description: info.description }).then(function (r) {
+      if (!r.supported) return false;
+      try { eng = createEngine(buf, info, canvas, engineFailed); } catch (e) { eng = null; return false; }
+      shape(eng.width, eng.height);
+      noPaint = 0;
+      return true;
+    }, function () { return false; });
+  }
+  function loadSource(url, size) {
+    var id = ++loadId;
+    srcUrl = url;
+    if (!canEngine || size > 300 * 1024 * 1024) { useVideo(0); return; }
+    fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+      if (id !== loadId) return;
+      return tryEngine(buf).then(function (ok) { if (id === loadId && !ok) useVideo(0); });
+    }).catch(function () { if (id === loadId) useVideo(0); });
+  }
+
+  // Touch To Slow. Touching slows. Moving right does nothing. A small move to the left starts the rewind, which runs
+  // at one set speed however far the finger goes and carries on while it stays there. Moving back to the right a
+  // little catches the forward slow motion again. Up and down do nothing.
+  var REWIND = 0.5, TURN = 12;
+  function targetFromDrag() {
+    if (performance.now() - s.t0 < 220) { s.turn = s.dx; return s.hold; }
+    if (!s.rew) {
+      if (s.dx > s.turn) s.turn = s.dx;
+      if (s.turn - s.dx > TURN) { s.rew = true; s.turn = s.dx; }
+    } else {
+      if (s.dx < s.turn) s.turn = s.dx;
+      if (s.dx - s.turn > TURN) { s.rew = false; s.turn = s.dx; }
+    }
+    return s.rew ? -REWIND : s.hold;
+  }
+
+  function startHold(x, y) {
+    s.holding = true; s.paused = false;
+    s.x0 = x; s.y0 = y; s.t0 = performance.now(); s.dx = 0; s.dy = 0;
+    s.rew = false; s.turn = 0;
+    s.target = s.hold; s.force = true;
+    use.holds++;
+    hint.classList.add('gone');
+    stage.classList.add('holding');
+    moveRing(x, y);
+  }
+  function endHold(swipeAllowed) {
+    if (!s.holding) return;
+    var quick = performance.now() - s.t0 < 350;
+    if (swipeAllowed && quick && s.dx < -50 && Math.abs(s.dy) < 80) { use.jumps++; rewind(3); }
+    s.holding = false; s.target = 1; s.force = true;
+    stage.classList.remove('holding');
+  }
+  function moveRing(x, y) {
+    ring.style.left = x + 'px';
+    ring.style.top = y + 'px';
+  }
+  var END = 0.12;
+  function rewind(sec) {
+    if (eng) { var te = eng.time() - sec; eng.seek(te < 0 ? te + eng.dur : te); }
+    else {
+      if (!v.duration) return;
+      var t = v.currentTime - sec;
+      v.currentTime = t < 0 ? Math.max(0, v.duration - END + t) : t;
+      s.mt = v.currentTime;
+    }
+    flash.classList.add('on');
+    setTimeout(function () { flash.classList.remove('on'); }, 600);
+  }
+
+  function onControl(e) { return e.target.closest && e.target.closest('a, button'); }
+  stage.addEventListener('pointerdown', function (e) {
+    if (onControl(e) || s.id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    s.id = e.pointerId;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    startHold(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== s.id) return;
+    s.dx = e.clientX - s.x0; s.dy = e.clientY - s.y0;
+    s.target = targetFromDrag();
+    moveRing(e.clientX, e.clientY);
+  });
+  function up(e) {
+    if (e.pointerId !== s.id) return;
+    s.id = null;
+    endHold(e.type === 'pointerup');
+    if (!eng && v.paused) v.play().catch(function () {});
+  }
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  stage.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!s.key && s.id === null) { s.key = true; startHold(innerWidth / 2, innerHeight / 2); }
+    } else if (e.code === 'ArrowLeft') { e.preventDefault(); rewind(3); }
+  });
+  stage.addEventListener('keyup', function (e) { if (e.code === 'Space' && s.key) { s.key = false; endHold(false); } });
+
+  soundBtn.addEventListener('click', function () {
+    s.sound = !s.sound;
+    soundBtn.setAttribute('aria-pressed', String(s.sound));
+    // With the engine, sound comes from the video element playing out of sight. It has to be started from a tap like this one.
+    if (eng && s.sound) {
+      if (!audioReady) { v.src = srcUrl; v.load(); audioReady = true; }
+      try { v.currentTime = eng.time(); } catch (e) {}
+      v.muted = false; v.playbackRate = 1; audioTry = performance.now();
+      v.play().catch(function () {});
+    }
+  });
+  v.addEventListener('loadedmetadata', function () { if (!eng) shape(v.videoWidth, v.videoHeight); s.mt = 0; });
+  v.addEventListener('playing', function () { stage.classList.add('playing'); });
+  v.addEventListener('ended', function () {
+    try { v.currentTime = 0; } catch (e) {}
+    if (!s.manual) v.play().catch(function () {});
+  });
+
+  // How the replay was used on this visit, as counts and times only: how long it was open, how many holds, time
+  // held and slowed, and the slowest point. Nothing that says who is watching. Sent once when the page is left,
+  // and counted to the partner whose page it is, or to SloMo's website.
+  var use = null;
+  function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
+  useReset();
+  function useTick(dt, holding, speed) {
+    use.open += dt;
+    if (holding) use.hold += dt;
+    var back = speed < 0;
+    if (back) { use.rewind += dt; if (!use.back) use.rewinds++; }
+    else if (speed === 0) use.frozen += dt;
+    else if (speed < 0.98) use.slow += dt;
+    use.back = back;
+    if (speed < use.min) use.min = speed;
+  }
+  function useSend() {
+    var u = use, ms = function (x) { return Math.round(x * 1000); };
+    useReset();
+    if (u.open < 0.5 || !navigator.sendBeacon) return;
+    var note = { clipRef: 'replay:' + replayId, platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
+                 slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
+    // Sent as plain text so the browser does not have to ask the server's permission first.
+    try { navigator.sendBeacon(API + '/sdk/plays', JSON.stringify({ key: usageKey, surface: 'web', plays: [note] })); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') useSend(); });
+  window.addEventListener('pagehide', useSend);
+
+  var last = performance.now();
+  var lastSet = 0, playTry = 0, seekAt = 0, seenT = -1, seenAt = 0, started = false;
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000); last = now;
+    // Slow motion is the player at a fixed step, a freeze is a pause, and only reverse seeks. As on the home page.
+    var t = s.target, goal;
+    if (t >= 0.09) goal = Math.min(1, t);
+    else if (t > -0.1) goal = 0;
+    else goal = t;
+    if (goal > 0) {
+      var from = Math.log(s.speed > 0.1 ? s.speed : 0.1), to = Math.log(goal);
+      var ln = from + (to - from) * (1 - Math.exp(-dt / (eng ? 0.02 : 0.085)));
+      s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
+    } else s.speed = goal;
+    var eff = s.speed;
+    if (started && document.visibilityState === 'visible') useTick(dt, s.holding, eff);
+
+    var dur = v.duration;
+    if (eng) {
+      if (eng.tick(eff, dt, now)) { noPaint = 0; stage.classList.add('engine', 'playing'); started = true; }
+      else if (eff !== 0 && (noPaint += dt) > 3) engineFailed();
+      if (audioReady && s.sound && eff > 0.97) {
+        var et = eng.time();
+        if (v.paused) { if (now - audioTry > 500) { audioTry = now; try { v.currentTime = et; } catch (e) {} v.playbackRate = 1; v.play().catch(function () {}); } }
+        else {
+          var gap = et - v.currentTime;
+          if (Math.abs(gap) > 0.3) { if (!v.seeking && now - audioTry > 1000) { audioTry = now; try { v.currentTime = et; } catch (e) {} } }
+          else { var ar = Math.abs(gap) < 0.06 ? 1 : Math.max(0.9, Math.min(1.1, 1 + gap)); if (v.playbackRate !== ar) v.playbackRate = ar; }
+        }
+      } else if (audioReady && !v.paused) v.pause();
+    } else if (dur && isFinite(dur)) {
+      started = true;
+      if (eff > 0) {
+        if (s.manual) { s.manual = false; playTry = 0; seenAt = now; }
+        var cur = v.playbackRate || 1;
+        if ((eff === goal && cur !== eff) || (Math.abs(Math.log(eff / cur)) > 0.07 && now - lastSet > 60)) {
+          try { v.playbackRate = eff; } catch (e) {}
+          lastSet = now;
+        }
+        if (v.paused) {
+          seenAt = now;
+          if (now - playTry > 400) { playTry = now; v.play().catch(function () {}); }
+        } else if (v.currentTime !== seenT) { seenT = v.currentTime; seenAt = now; }
+        else if (now - seenAt > 1200) {
+          seenAt = now; playTry = 0;
+          try { v.pause(); v.currentTime = v.currentTime >= dur - 2 * END ? 0 : v.currentTime + 0.05; } catch (e) {}
+        }
+      } else {
+        if (!s.manual) { s.manual = true; s.mt = v.currentTime; }
+        if (!v.paused) v.pause();
+        if (eff < 0) {
+          s.mt += eff * dt;
+          if (s.mt < 0) s.mt = Math.max(0, s.mt + dur - END);
+          if (s.mt > dur - END) s.mt = dur - END;
+          if (now - seekAt > 50 && (!v.seeking || now - seekAt > 500) && Math.abs(v.currentTime - s.mt) > 0.02) {
+            seekAt = now;
+            try { v.currentTime = s.mt; } catch (e) {}
+          }
+        }
+      }
+    }
+    var wantMuted = !s.sound || s.speed < 0.97;
+    if (v.muted !== wantMuted) v.muted = wantMuted;
+
+    rateEl.textContent = Math.abs(s.speed).toFixed(2) + '×';
+    stage.classList.toggle('slow', s.speed < 0.98);
+    if (eng) bar.style.width = (100 * eng.time() / eng.dur) + '%';
+    else if (dur && isFinite(dur)) bar.style.width = (100 * (s.manual ? s.mt : v.currentTime) / dur) + '%';
+    requestAnimationFrame(frame);
+  }
+
+  fetch(API + '/replay/' + encodeURIComponent(replayId) + (partnerId ? '?p=' + encodeURIComponent(partnerId) : ''))
+    .then(function (r) { if (r.status === 404) throw new Error('gone'); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (c) {
+      shape(c.width, c.height);
+      if (c.thumbUrl) { poster.src = c.thumbUrl; poster.hidden = false; }
+      if (c.partner) {
+        usageKey = c.partner.key || SLOMO_KEY;
+        // SloMo's own pages keep the SloMo logo. A partner's page shows the partner's name.
+        if (c.partner.id !== 'slomo') document.getElementById('brand').textContent = c.partner.name;
+        if (c.partner.sponsor) {
+          document.getElementById('sponsorName').textContent = c.partner.sponsor;
+          document.getElementById('sponsor').hidden = false;
+        }
+      }
+      if (c.caption) stage.setAttribute('aria-label', c.caption + '. Touch it to slow it down, or hold the space bar.');
+      loadSource(c.videoUrl, 0);
+      requestAnimationFrame(frame);
+      stage.focus({ preventScroll: true });
+    })
+    .catch(gone);
+})();
+</script>
+</body>
+</html>
