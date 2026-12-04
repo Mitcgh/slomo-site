@@ -343,7 +343,7 @@ a { color: inherit; }
   // held and slowed, and the slowest point. Nothing that says who is watching. Sent once when the page is left,
   // and counted to the partner whose page it is, or to SloMo's website.
   var use = null;
-  function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
+  function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false, stored: 0, switches: 0, mult: 0 }; }
   useReset();
   function useTick(dt, holding, speed) {
     use.open += dt;
@@ -361,6 +361,8 @@ a { color: inherit; }
     if (u.open < 0.5 || !navigator.sendBeacon) return;
     var note = { clipRef: 'replay:' + replayId, platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
+    // Where the stored speed file was shown: for how long, how many switches to it, and which file.
+    if (u.stored > 0.05 && u.mult) { note.storedMs = Math.min(ms(u.stored), note.openMs); note.storedSwitches = Math.max(1, u.switches); note.storedMult = u.mult; }
     // Sent as plain text so the browser does not have to ask the server's permission first.
     try { navigator.sendBeacon(API + '/sdk/plays', JSON.stringify({ key: usageKey, surface: 'web', plays: [note] })); } catch (e) {}
   }
@@ -437,11 +439,12 @@ a { color: inherit; }
       else if (!wantStored && (sv.on || sv.pending)) leaveStored();
       if (sv.pending) {
         // Shown once it has reached the matching moment and has a picture. If that takes too long, the clip carries on alone.
-        if (!v2.seeking && v2.readyState >= 2) { sv.pending = false; sv.on = true; stage.classList.add('stored'); }
+        if (!v2.seeking && v2.readyState >= 2) { sv.pending = false; sv.on = true; stage.classList.add('stored'); use.switches++; use.mult = sv.mult; }
         else if (now - sv.since > 1500) leaveStored();
       }
       if (sv.on) {
         if (v2.paused) v2.play().catch(function () {});
+        if (document.visibilityState === 'visible') use.stored += dt;
         eff = 0;
       }
     }
