@@ -75,6 +75,18 @@ a { color: inherit; }
   opacity: 0; transition: opacity 0.15s; pointer-events: none;
 }
 .stage.slow .rate { opacity: 1; }
+/* The stored speed file: a second file of the same clip, shown over the clip while the replay is touched. */
+.stage #v2 { visibility: hidden; }
+.stage.stored #v2 { visibility: visible; }
+.stored {
+  position: absolute; top: calc(var(--top) + 90px); right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 999px; background: rgba(7, 11, 18, 0.72); border: 1px solid var(--lime);
+  color: var(--lime); font-weight: 600; font-size: 12px;
+  opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.stored::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+.stage.stored .stored { opacity: 1; }
 
 .ring {
   position: absolute; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%;
@@ -115,7 +127,7 @@ a { color: inherit; }
 .loading { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.25); border-top-color: var(--lime); animation: spin 0.8s linear infinite; }
 .stage.playing .loading { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .loading { animation: none; } .ring, .hint, .rate, .flash { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .loading { animation: none; } .ring, .hint, .rate, .stored, .flash { transition: none; } }
 </style>
 </head>
 <body>
@@ -123,6 +135,7 @@ a { color: inherit; }
   <img class="poster" id="poster" alt="" hidden>
   <video id="v" playsinline muted loop autoplay preload="auto" disablepictureinpicture crossorigin="anonymous"></video>
   <canvas id="cv"></canvas>
+  <video id="v2" playsinline muted loop preload="auto" disablepictureinpicture crossorigin="anonymous" aria-hidden="true"></video>
   <div class="loading" aria-hidden="true"></div>
   <div class="scrim up"></div>
   <div class="scrim down"></div>
@@ -134,6 +147,7 @@ a { color: inherit; }
   </div>
   <div class="sponsor" id="sponsor" hidden><span class="by">Replay sponsored by</span><b id="sponsorName"></b></div>
   <div class="rate" id="rate" aria-hidden="true">1.00×</div>
+  <div class="stored" id="stored" aria-hidden="true">Stored 1/4 speed file</div>
   <div class="hint" id="hint">Touch to slow, pull left to rewind</div>
   <button class="sound" id="soundBtn" type="button" aria-pressed="false" aria-label="Sound">
     <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>
@@ -264,6 +278,7 @@ a { color: inherit; }
   }
   var END = 0.12;
   function rewind(sec) {
+    leaveStored();
     if (eng) { var te = eng.time() - sec; eng.seek(te < 0 ? te + eng.dur : te); }
     else {
       if (!v.duration) return;
@@ -352,6 +367,52 @@ a { color: inherit; }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') useSend(); });
   window.addEventListener('pagehide', useSend);
 
+  // Stored speed file. Where the replay comes with a second file of the same clip, stored at the touch speed
+  // (the same pictures with their timing stretched by a whole number, the time-code multiplier), touching
+  // switches to that file at the clip's time multiplied by the multiplier, and it plays at its normal rate.
+  // Letting go, or rewinding, switches back to the clip at the file's time divided by the multiplier.
+  // Without such a file, or until it has loaded, the clip itself is slowed as before.
+  var v2 = document.getElementById('v2');
+  var storedEl = document.getElementById('stored');
+  var sv = null; // { mult, ready, on, pending, since }
+  function clipTime() { return eng ? eng.time() : (s.manual ? s.mt : v.currentTime); }
+  function clipDur() { return eng ? eng.dur : v.duration; }
+  function setUpStored(versions, clipSeconds) {
+    if (!versions || !versions.length) return;
+    var want = Math.round(1 / s.hold), pick = null;
+    versions.forEach(function (x) { if (x && x.multiplier === want && typeof x.videoUrl === 'string') pick = x; });
+    if (!pick) return;
+    sv = { mult: pick.multiplier, ready: false, on: false, pending: false, since: 0 };
+    storedEl.textContent = 'Stored 1/' + pick.multiplier + ' speed file';
+    v2.addEventListener('loadedmetadata', function () {
+      // Only a file that really lasts the stretched time can be trusted for the time mapping.
+      var clip = clipSeconds || clipDur(), wanted = clip * sv.mult;
+      if (!clip || !isFinite(v2.duration) || Math.abs(v2.duration - wanted) > Math.max(0.5, wanted * 0.05)) { sv = null; return; }
+      sv.ready = true;
+    });
+    v2.addEventListener('error', function () { leaveStored(); sv = null; });
+    v2.src = pick.videoUrl; v2.load();
+  }
+  function enterStored(now) {
+    var at = clipTime() * sv.mult, end = v2.duration - END * sv.mult;
+    try { v2.currentTime = at > end ? Math.max(0, end) : at; v2.playbackRate = Math.max(0.25, Math.min(2, s.hold * sv.mult)); } catch (e) { return; }
+    v2.play().catch(function () {});
+    sv.pending = true; sv.since = now;
+  }
+  function leaveStored() {
+    if (!sv || (!sv.on && !sv.pending)) return;
+    if (sv.on) {
+      // Back to the clip at the matching moment.
+      var t = v2.currentTime / sv.mult, d = clipDur();
+      if (d && t > d - END) t = Math.max(0, d - END);
+      if (eng) eng.seek(t);
+      else { try { v.currentTime = t; } catch (e) {} s.mt = t; }
+    }
+    try { v2.pause(); } catch (e) {}
+    sv.on = false; sv.pending = false;
+    stage.classList.remove('stored');
+  }
+
   var last = performance.now();
   var lastSet = 0, playTry = 0, seekAt = 0, seenT = -1, seenAt = 0, started = false;
   function frame(now) {
@@ -368,6 +429,22 @@ a { color: inherit; }
     } else s.speed = goal;
     var eff = s.speed;
     if (started && document.visibilityState === 'visible') useTick(dt, s.holding, eff);
+
+    // While touched and running forward slowly, the stored speed file is the picture, and the clip waits.
+    if (sv && sv.ready) {
+      var wantStored = started && s.holding && goal > 0 && goal < 0.98;
+      if (wantStored && !sv.on && !sv.pending) enterStored(now);
+      else if (!wantStored && (sv.on || sv.pending)) leaveStored();
+      if (sv.pending) {
+        // Shown once it has reached the matching moment and has a picture. If that takes too long, the clip carries on alone.
+        if (!v2.seeking && v2.readyState >= 2) { sv.pending = false; sv.on = true; stage.classList.add('stored'); }
+        else if (now - sv.since > 1500) leaveStored();
+      }
+      if (sv.on) {
+        if (v2.paused) v2.play().catch(function () {});
+        eff = 0;
+      }
+    }
 
     var dur = v.duration;
     if (eng) {
@@ -418,7 +495,8 @@ a { color: inherit; }
 
     rateEl.textContent = Math.abs(s.speed).toFixed(2) + '×';
     stage.classList.toggle('slow', s.speed < 0.98);
-    if (eng) bar.style.width = (100 * eng.time() / eng.dur) + '%';
+    if (sv && sv.on && v2.duration) bar.style.width = (100 * v2.currentTime / v2.duration) + '%';
+    else if (eng) bar.style.width = (100 * eng.time() / eng.dur) + '%';
     else if (dur && isFinite(dur)) bar.style.width = (100 * (s.manual ? s.mt : v.currentTime) / dur) + '%';
     requestAnimationFrame(frame);
   }
@@ -439,6 +517,7 @@ a { color: inherit; }
       }
       if (c.caption) stage.setAttribute('aria-label', c.caption + '. Touch it to slow it down, or hold the space bar.');
       loadSource(c.videoUrl, 0);
+      setUpStored(c.versions, c.durationMs ? c.durationMs / 1000 : 0);
       requestAnimationFrame(frame);
       stage.focus({ preventScroll: true });
     })
