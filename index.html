@@ -724,11 +724,11 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
     ring.style.top = (y - r.top) + 'px';
   }
   function rewind(sec) {
-    if (eng) { var te = eng.time() - sec; eng.seek(te < 0 ? te + eng.dur : te); }
+    if (eng) { eng.seek(Math.max(0, eng.time() - sec)); }
     else {
       if (!v.duration) return;
       var t = v.currentTime - sec;
-      v.currentTime = t < 0 ? Math.max(0, v.duration - END + t) : t;
+      v.currentTime = Math.max(0, t);
       s.mt = v.currentTime;
     }
     flash.textContent = 'Back ' + sec + ' seconds';
@@ -813,7 +813,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
   });
   v.addEventListener('error', function () { if (!eng) fail.hidden = false; });
 
-  // Phones can lock up if a paused clip is sent to its very last instant, so rewinding wraps to just short of it.
+  // Phones can lock up if a paused clip is sent to its very last instant, so a paused clip is never sent past this short of the end.
   var END = 0.12;
   v.addEventListener('ended', function () {
     try { v.currentTime = 0; } catch (e) {}
@@ -913,7 +913,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
         if (!v.paused) v.pause();
         if (eff < 0) {
           s.mt += eff * dt;
-          if (s.mt < 0) s.mt = Math.max(0, s.mt + dur - END);
+          if (s.mt < 0) s.mt = 0; // the rewind stops at the start of the clip
           if (s.mt > dur - END) s.mt = dur - END;
           // One jump at a time, at most 20 a second. A jump the phone never finishes is given up on after half a second.
           if (now - seekAt > 50 && (!v.seeking || now - seekAt > 500) && Math.abs(v.currentTime - s.mt) > 0.02) {
