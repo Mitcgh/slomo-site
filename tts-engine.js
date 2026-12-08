@@ -102,7 +102,12 @@ function parseMp4(buf) {
 /* The engine. It decodes frames itself, keeps a small store of them around the current moment, and paints whichever one
    the clock asks for. The clock is ours, so a change of speed or direction shows on the very next screen refresh. */
 function createEngine(buf, info, canvas, onError) {
-  var AHEAD = 10, EXTRA = 6, BEHIND = 10, REV_LOW = 12, REV_KEEP = 16, REV_BEHIND = 8, LOOK = 24;
+  var AHEAD = 10, EXTRA = 6, REV_BEHIND = 8, LOOK = 24;
+  // Going backwards, frames are fetched a window at a time. Very large pictures keep fewer, to save memory.
+  var big = info.width * info.height > 2200000;
+  // Frames just shown are kept for a while, so a rewind starts from them at once while older ones are fetched.
+  var BEHIND = big ? 10 : 24;
+  var REV_WIN = big ? 12 : 24, REV_LOW = big ? 10 : 20;
 
   // Drop anything before the first stand-alone frame, then work out the order frames are shown in.
   var dec = info.samples, d0 = 0;
@@ -138,7 +143,10 @@ function createEngine(buf, info, canvas, onError) {
   var cache = new Map(), stage = [], decoder = null, dead = false;
   var T = 0, k = 0, drawn = false, mode = 1, gen = 1;
   var fed = 0, outc = 0, fj = 0, flushing = false, boost = 0;
-  var rg = 0, rbusy = false, rjob = null;
+  // Backwards: the next frame still to fetch, and how many frames apart to keep them. A screen shows 60 pictures a
+  // second and the rewind runs at half speed, so a 240 a second clip only needs every second frame.
+  var rnext = 0, rbusy = false, rjob = null, rwaits = 0;
+  var rstride = Math.max(1, Math.round((N - 1) / times[N - 1] * 0.5 / 60));
   var stats = { draws: 0, stalls: 0, held: 0, error: '' }, starvedAt = 0, wasStarved = false;
 
   function onOut(frame) {
@@ -147,12 +155,12 @@ function createEngine(buf, info, canvas, onError) {
     outc++;
     if (mode > 0) {
       var a = fwd(k, idx);
-      if (!cache.has(idx) && (a <= AHEAD + EXTRA + boost || N - a <= BEHIND)) cache.set(idx, frame); else frame.close();
+      if (!cache.has(idx) && (a <= AHEAD + EXTRA + boost || N - a <= (boost ? 10 : BEHIND))) cache.set(idx, frame); else frame.close();
       pump();
     } else {
-      // Going backwards, a group of frames is only usable once all of it has arrived, so it waits in a side store until then.
+      // Going backwards, a window of frames is only usable once all of it has arrived, so it waits in a side store until then.
       var b = fwd(idx, k), j = rjob;
-      var pick = j && idx >= j.lo && idx <= j.hi && ((idx - j.lo) % j.stride === 0 || idx === j.hi);
+      var pick = j && idx >= j.lo && idx <= j.hi && ((j.hi - idx) % j.stride === 0 || idx === j.lo);
       if (pick && !cache.has(idx) && b < N / 2 && (b > 0 || !drawn)) stage.push([idx, frame]); else frame.close();
     }
   }
@@ -174,16 +182,7 @@ function createEngine(buf, info, canvas, onError) {
     if (drawn || cache.has(k)) { start = -1; for (var a = 1; a <= AHEAD + EXTRA; a++) { var i = (k + a) % N; if (!cache.has(i)) { start = i; break; } } if (start < 0) start = (k + AHEAD + EXTRA + 1) % N; }
     fj = keys[gopOf[decOf[start]]];
   }
-  function startReverse() { rg = gopOf[decOf[drawn ? (k - 1 + N) % N : k]]; }
-  function gopNeeded(g) {
-    var lo = keys[g], hi = gopEnd(g) - 1, stride = Math.ceil((hi - lo + 1) / REV_KEEP);
-    for (var i = lo; i <= hi; i++) {
-      if ((i - lo) % stride !== 0 && i !== hi) continue;
-      var b = fwd(i, k);
-      if (b < N / 2 && (b > 0 || !drawn) && !cache.has(i)) return stride;
-    }
-    return 0;
-  }
+  function startReverse() { rnext = drawn ? (k - 1 + N) % N : k; rwaits = 0; }
   function pump() {
     if (dead || !decoder || decoder.state !== 'configured') return;
     try {
@@ -203,25 +202,33 @@ function createEngine(buf, info, canvas, onError) {
         var below = 0;
         cache.forEach(function (_, i) { var b = fwd(i, k); if (b > 0 && b < N / 2) below++; });
         if (below >= REV_LOW) return;
-        var stride = 0, tries = 0;
-        while (tries++ < 3 && !(stride = gopNeeded(rg))) rg = (rg - 1 + G) % G;
-        if (!stride) return;
-        var lo = keys[rg], hi = gopEnd(rg) - 1;
-        rjob = { lo: lo, hi: hi, stride: stride }; rbusy = true;
-        for (var j = lo; j <= hi; j++) feed(j);
-        (function (g) {
+        // The next window: the frames just before the ones already fetched, never reaching back across a
+        // stand-alone frame. Every frame is shown, however far apart the stand-alone frames are: the decoder
+        // runs from the stand-alone frame up to the window each time, and only the window is kept.
+        var hi = rnext, half = Math.floor(N / 2), back = fwd(hi, k);
+        // The picture may have moved on past the next frame to fetch, using frames it already had.
+        if (back >= half || (back === 0 && drawn)) hi = drawn ? (k - 1 + N) % N : k;
+        while (cache.has(hi) && fwd(hi, k) < half - 1) hi = (hi - 1 + N) % N;
+        var room = half - 1 - fwd(hi, k);
+        if (room < 1) return;
+        var g = gopOf[decOf[hi]], first = keys[g], end = gopEnd(g), last = first;
+        var lo = Math.min(hi, Math.max(dec[first].disp, hi - Math.min(REV_WIN * rstride, room) + 1));
+        for (var j = first; j < end; j++) if (dec[j].disp <= hi) last = j;
+        rjob = { lo: lo, hi: hi, stride: rstride }; rbusy = true;
+        for (j = first; j <= last; j++) feed(j);
+        (function (g2, lo2) {
           decoder.flush().then(function () {
-            if (g !== gen) return;
+            if (g2 !== gen) return;
             stage.forEach(function (p) { if (cache.has(p[0])) p[1].close(); else cache.set(p[0], p[1]); });
-            stage = []; rbusy = false; rjob = null; rg = (rg - 1 + G) % G; pump();
+            stage = []; rbusy = false; rjob = null; rnext = (lo2 - 1 + N) % N; pump();
           }, function () {});
-        })(gen);
+        })(gen, lo);
       }
     } catch (e) { onErr(e); }
   }
   function evict() {
     cache.forEach(function (f, i) {
-      var a = fwd(k, i), keep = mode > 0 ? (a <= AHEAD + EXTRA + boost || N - a <= BEHIND) : (N - a < N / 2 || a <= REV_BEHIND);
+      var a = fwd(k, i), keep = mode > 0 ? (a <= AHEAD + EXTRA + boost || N - a <= (boost ? 10 : BEHIND)) : (N - a < N / 2 || a <= REV_BEHIND);
       if (!keep) { f.close(); cache.delete(i); }
     });
     stats.held = cache.size;
@@ -260,7 +267,11 @@ function createEngine(buf, info, canvas, onError) {
     }
     if (starving && speed !== 0) {
       if (!wasStarved) { starvedAt = now; }
-      else if (now - starvedAt > 120 && !stats.counted) { stats.stalls++; stats.counted = true; }
+      else if (now - starvedAt > 120 && !stats.counted) {
+        stats.stalls++; stats.counted = true;
+        // A device that cannot fetch backwards fast enough keeps fewer frames from then on, so the rewind holds its pace.
+        if (mode < 0 && ++rwaits >= 2 && rstride < 8) rstride *= 2;
+      }
       if (now - starvedAt > 300 && mode > 0 && !flushing) { boost = Math.min(24, boost + 4); starvedAt = now; }
     } else stats.counted = false;
     wasStarved = starving && speed !== 0;
