@@ -238,8 +238,8 @@ function createEngine(buf, info, canvas, onError) {
     var want = speed > 0 ? 1 : speed < 0 ? -1 : mode;
     if (want !== mode) { mode = want; restart(); if (mode > 0) startForward(); else startReverse(); evict(); }
     T += speed * dt;
-    // Forward loops round to the start. Backwards stops at the first frame and waits there, as in the app.
-    if (T >= dur) T -= dur; else if (T < 0) T = 0;
+    // Both ways loop round, so the picture never stops: forward to the start, backwards to the end.
+    if (T >= dur) T -= dur; else if (T < 0) T += dur;
     if (T < 0 || T >= dur) T = 0;
     var desired = indexAt(T), painted = false, starving = false;
     var d = mode > 0 ? fwd(k, desired) : fwd(desired, k);
