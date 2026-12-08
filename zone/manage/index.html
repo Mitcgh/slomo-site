@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zone manager | SloMo</title>
+<meta name="description" content="Look after your SloMo Zone: its clips, their order and how fans used them.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#050608">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://slomo-api.george-951.workers.dev" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Follows the board "Zone manager · shared by SloMo and the partner" in the Figma file SloMo Master. */
+:root {
+  --bg: #050608; --panel: #0E1116; --line: #222730; --text: #F5F6F7; --muted: #8A919C; --soft: #AAB1BC;
+  --lime: #BFD45F; --ink: #050608; --off: #3A404A; --amber: #F0B450; --red: #FF8A8A;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 4px; }
+
+.bar { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); }
+.bar b { font-size: 17px; font-weight: 600; }
+.bar .what { color: var(--muted); }
+.bar .who { margin-left: auto; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bar .out { font-size: 13px; font-weight: 500; min-height: 44px; padding-left: 16px; flex: none; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 36px max(24px, env(safe-area-inset-right, 0px)) 64px max(24px, env(safe-area-inset-left, 0px)); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.btn.primary { background: var(--lime); color: var(--ink); }
+.btn.second { background: var(--panel); border: 1px solid var(--line); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+
+/* Sign in */
+.sign { max-width: 393px; margin: 0 auto; padding: 22vh 24px 48px; }
+.sign h1 { font-size: 26px; font-weight: 600; margin: 0 0 12px; }
+.sign p { color: var(--muted); font-size: 15px; line-height: 22px; margin: 0 0 20px; }
+.sign input { display: block; width: 100%; height: 52px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: 16px; }
+.sign .btn { width: 100%; min-height: 52px; margin-top: 16px; font-size: 15px; }
+.sign .small { font-size: 13px; line-height: 19px; margin-top: 18px; }
+.sign .again { color: var(--soft); text-decoration: underline; font-size: 13px; min-height: 44px; }
+.said { min-height: 20px; margin: 14px 0 0; font-size: 13px; color: var(--red); }
+.said.good { color: var(--lime); }
+
+/* The Zone */
+.zone { display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; }
+.zone .name { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px; }
+.slot { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px dashed rgba(170, 177, 188, 0.7); color: var(--soft); font-size: 9px; font-weight: 500; }
+.zone h1 { font-size: 28px; font-weight: 600; margin: 0; line-height: 1.15; }
+.zone .sub { color: var(--muted); margin: 4px 0 0; }
+.state { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 600; vertical-align: middle; margin-left: 10px; background: rgba(191, 212, 95, 0.16); color: var(--lime); }
+.state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.state.is-off { background: rgba(138, 145, 156, 0.16); color: var(--soft); }
+.tools { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.link { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 6px 0 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-weight: 500; min-width: 0; }
+.link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link button { color: var(--lime); font-weight: 600; font-size: 13px; min-height: 40px; padding: 0 8px; }
+.onoff { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.switch { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--off); flex: none; transition: background 0.15s; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--soft); transition: transform 0.15s, background 0.15s; }
+.switch[aria-checked="true"] { background: var(--lime); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); background: var(--ink); }
+.switch[disabled] { opacity: 0.5; }
+
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.head2 { display: flex; align-items: center; gap: 12px; margin: 40px 0 16px; flex-wrap: wrap; }
+.head2 .note { color: var(--muted); font-size: 13px; }
+.head2 .btn { margin-left: auto; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 16px; }
+.tile dt { color: var(--muted); font-size: 13px; }
+.tile dd { margin: 6px 0 0; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+dl { margin: 0; }
+
+.cols, .clip { display: grid; grid-template-columns: 28px 52px minmax(180px, 1fr) 90px 130px 90px 90px 96px; gap: 12px; align-items: center; }
+.cols { color: var(--muted); font-size: 12px; font-weight: 500; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
+.clip { min-height: 72px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--soft); font-variant-numeric: tabular-nums; }
+.clip.dragging { opacity: 0.4; }
+.clip.over { box-shadow: 0 -2px 0 var(--lime); }
+.grip { display: grid; place-items: center; width: 28px; height: 44px; color: var(--off); cursor: grab; touch-action: none; }
+.grip svg { width: 10px; height: 16px; }
+.grip[disabled] { visibility: hidden; }
+.pic { width: 52px; height: 52px; border-radius: 8px; background: #151920; object-fit: cover; display: block; }
+.title { min-width: 0; }
+.title .row1 { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.title b { font-size: 15px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clip.is-off .title b { color: var(--muted); }
+.title .rename { color: var(--muted); font-size: 12px; min-height: 28px; flex: none; }
+.title input { width: 100%; max-width: 420px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 15px; }
+.flag { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 11px; background: rgba(240, 180, 80, 0.14); color: var(--amber); font-size: 12px; font-weight: 500; }
+.move { display: none; }
+.meta { display: none; }
+.end { display: flex; justify-content: flex-end; }
+.empty { color: var(--muted); padding: 28px 0; }
+.drop { margin-top: 24px; min-height: 72px; display: grid; place-items: center; padding: 16px 20px; border: 1px dashed var(--off); border-radius: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+.drop.over { border-color: var(--lime); color: var(--text); }
+.ups { margin: 14px 0 0; padding: 0; list-style: none; }
+.ups li { display: flex; gap: 12px; align-items: center; padding: 8px 0; color: var(--soft); font-size: 13px; }
+.ups .track { flex: 0 0 160px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ups .fill { height: 100%; width: 0; background: var(--lime); }
+.ups .bad { color: var(--red); }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: #1b2028; border: 1px solid var(--line); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: calc(100% - 32px); }
+.toast.on { opacity: 1; }
+.pick { display: grid; gap: 12px; max-width: 480px; margin-top: 20px; }
+.pick button { text-align: left; padding: 16px 18px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 16px; font-weight: 500; }
+.center { max-width: 560px; margin: 0 auto; padding-top: 12vh; }
+.center h1 { font-size: 24px; font-weight: 600; margin: 0 0 10px; }
+.center p { color: var(--muted); line-height: 1.5; font-size: 15px; }
+
+@media (max-width: 860px) {
+  .wrap { padding-top: 24px; }
+  .zone h1 { font-size: 22px; }
+  .slot { width: 36px; height: 36px; }
+  .tools { width: 100%; }
+  .link { flex: 1 1 100%; }
+  .onoff { margin-left: auto; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { padding: 12px 14px; }
+  .tile dt { font-size: 12px; }
+  .tile dd { font-size: 24px; }
+  .cols { display: none; }
+  .clip { grid-template-columns: 56px minmax(0, 1fr) 44px; gap: 12px; min-height: 76px; }
+  .clip > .grip, .clip > .cell { display: none; }
+  .pic { width: 56px; height: 56px; }
+  .meta { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .move { display: inline-flex; gap: 2px; margin-left: auto; }
+  .title .row1 { flex-wrap: wrap; gap: 0 14px; }
+  .title b { flex: 1 1 100%; }
+  .desk { display: none; }
+  .move button { width: 32px; height: 28px; color: var(--muted); }
+  .bar .who { display: none; }
+  .bar .out { margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after, .toast { transition: none; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <b>SloMo</b><span class="what">Zone manager</span>
+  <span class="who" id="who"></span>
+  <button class="out" id="out" type="button" hidden>Sign out</button>
+</header>
+
+<!-- Sign in: the address, then the code sent to it. -->
+<main class="sign" id="signIn" hidden>
+  <form id="emailForm">
+    <h1>Sign in to your Zone</h1>
+    <p>Enter your work email. We send a six digit code to it. There is no password.</p>
+    <label class="hide" for="email" hidden>Email address</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@yourclub.com" aria-label="Email address" required>
+    <button class="btn primary" type="submit">Send the code</button>
+    <p class="said" id="emailSaid" role="status"></p>
+    <p class="small">Only addresses your Zone has been set up with can see it.</p>
+  </form>
+  <form id="codeForm" hidden>
+    <h1>Enter the code</h1>
+    <p>We sent six digits to <span id="sentTo"></span>. It works for ten minutes.</p>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-label="Six digit code" required>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p class="said" id="codeSaid" role="status"></p>
+    <button class="again" id="again" type="button">Use another address</button>
+  </form>
+</main>
+
+<main class="wrap center" id="none" hidden>
+  <h1>No Zone for this address yet</h1>
+  <p>You are signed in as <span id="noneWho"></span>, and no Zone has been set up with that address. Ask your SloMo contact to add it, or sign out and use another address.</p>
+</main>
+
+<main class="wrap" id="choose" hidden>
+  <h1 style="font-size:24px;font-weight:600;margin:0">Your Zones</h1>
+  <div class="pick" id="pick"></div>
+</main>
+
+<main class="wrap" id="manager" hidden>
+  <section class="zone">
+    <div class="name">
+      <span class="slot" aria-hidden="true">Logo</span>
+      <div style="min-width:0">
+        <h1><span id="zTitle"></span><span class="state" id="zState">On</span></h1>
+        <p class="sub">Your page of clips that fans touch to slow.</p>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="link"><span id="zLink"></span><button type="button" id="copy">Copy</button></div>
+      <a class="btn second" id="openZone" target="_blank" rel="noopener">Open the Zone</a>
+      <div class="onoff"><span id="onLabel">Zone is on</span><button class="switch" id="zOn" type="button" role="switch" aria-checked="true" aria-labelledby="onLabel"></button></div>
+    </div>
+  </section>
+
+  <div class="head2"><h2>Results · last <span id="days">7</span> days</h2></div>
+  <dl class="tiles">
+    <div class="tile"><dt>Plays</dt><dd id="rPlays">0</dd></div>
+    <div class="tile"><dt>Fans who slowed</dt><dd id="rSlowed">0%</dd></div>
+    <div class="tile"><dt>Time on a clip</dt><dd id="rTime">0:00</dd></div>
+    <div class="tile"><dt>Partner views</dt><dd id="rPartner">0</dd></div>
+  </dl>
+
+  <div class="head2">
+    <h2>Clips</h2><span class="note" id="count"></span>
+    <button class="btn primary" id="upload" type="button">Upload clips</button>
+    <input id="files" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden>
+  </div>
+  <div class="cols" aria-hidden="true"><span></span><span></span><span>Clip</span><span>Length</span><span>Added by</span><span>Plays</span><span>Slowed</span><span style="text-align:right">On the Zone</span></div>
+  <div id="list"></div>
+  <div class="drop" id="drop">Drop clips here to upload. MP4 or MOV, up to 90 MB each. Each clip is checked: under 60 fps is flagged. New clips start off the Zone.</div>
+  <ul class="ups" id="ups" aria-live="polite"></ul>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../../tts-engine.js"></script>
+<script>
+(function () {
+  var API = 'https://slomo-api.george-951.workers.dev';
+  var KEY = 'slomo.zone.manager';
+  var MAX = 94371840;
+  var $ = function (id) { return document.getElementById(id); };
+  var views = ['signIn', 'none', 'choose', 'manager'];
+  function show(id) { views.forEach(function (v) { $(v).hidden = v !== id; }); }
+  function say(text) { var t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
+
+  // The sign-in token is kept in this browser only, until Sign out. It is sent to the SloMo API and nowhere else.
+  var token = null;
+  try { token = localStorage.getItem(KEY); } catch (e) {}
+  if (token && !/^[0-9a-f]{64}$/.test(token)) token = null;
+  function keep(t) { token = t; try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) {} }
+
+  function api(method, path, body) {
+    var opt = { method: method, headers: {} };
+    if (token) opt.headers.authorization = 'Bearer ' + token;
+    if (body !== undefined) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(API + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (r.status === 401 && token) { keep(null); start(); }
+        if (!r.ok) { var e = new Error(data.error || 'Something went wrong. Try again.'); e.status = r.status; throw e; }
+        return data;
+      });
+    });
+  }
+
+  // ---------- sign in ----------
+  var address = '';
+  $('emailForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    address = $('email').value.trim();
+    var said = $('emailSaid'); said.textContent = ''; said.className = 'said';
+    var b = e.target.querySelector('button[type=submit]'); b.disabled = true;
+    api('POST', '/auth/email/start', { email: address }).then(function () {
+      $('sentTo').textContent = address;
+      $('emailForm').hidden = true; $('codeForm').hidden = false; $('code').value = ''; $('code').focus();
+    }, function (err) { said.textContent = err.message; }).then(function () { b.disabled = false; });
+  });
+  $('codeForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var said = $('codeSaid'); said.textContent = '';
+    var b = e.target.querySelector('button[type=submit]'); b.disabled = true;
+    api('POST', '/auth/email/verify', { email: address, code: $('code').value.trim() }).then(function (r) {
+      keep(r.token); start();
+    }, function (err) { said.textContent = err.message; }).then(function () { b.disabled = false; });
+  });
+  $('again').addEventListener('click', function () { $('codeForm').hidden = true; $('emailForm').hidden = false; $('email').focus(); });
+  $('out').addEventListener('click', function () {
+    var done = function () { keep(null); zone = null; start(); };
+    api('POST', '/auth/signout').then(done, done);
+  });
+
+  // ---------- which Zone ----------
+  var zone = null, zoneId = new URLSearchParams(location.search).get('z') || '';
+  function start() {
+    $('out').hidden = !token; $('who').textContent = '';
+    if (!token) { $('emailForm').hidden = false; $('codeForm').hidden = true; show('signIn'); return; }
+    api('GET', '/manage/zones').then(function (r) {
+      $('who').textContent = r.email || '';
+      var zs = r.zones || [];
+      if (!zs.length) { $('noneWho').textContent = r.email || 'an account with no email address'; show('none'); return; }
+      var want = zs.filter(function (z) { return z.id === zoneId; })[0] || (zs.length === 1 ? zs[0] : null);
+      if (want) { load(want.id); return; }
+      var pick = $('pick'); pick.textContent = '';
+      zs.forEach(function (z) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = z.title || z.id;
+        b.addEventListener('click', function () { load(z.id); });
+        pick.appendChild(b);
+      });
+      show('choose');
+    }, function (err) { if (err.status !== 401) say(err.message); });
+  }
+  function load(id) {
+    zoneId = id;
+    history.replaceState(null, '', location.pathname + '?z=' + encodeURIComponent(id));
+    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); show('manager'); }, function (err) { say(err.message); });
+  }
+  function path(rest) { return '/manage/zones/' + encodeURIComponent(zoneId) + (rest || ''); }
+  function change(method, rest, body) { return api(method, path(rest), body).then(function (z) { if (z && z.clips) render(z); return z; }, function (err) { say(err.message); if (zone) render(zone); throw err; }); }
+
+  // ---------- the Zone and its clips ----------
+  function clock(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function count(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : '0%'; }
+  var ADDED = { slomo: 'SloMo', team: 'Your team', app: 'From the app' };
+  // A clip's picture is read with the sign-in token, because a clip that is off the Zone is not public.
+  var pictures = {};
+  function picture(img, c) {
+    if (!c.hasPicture) return;
+    if (pictures[c.id]) { img.src = pictures[c.id]; return; }
+    fetch(c.thumbUrl, { headers: { authorization: 'Bearer ' + token } }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+      if (!b) return; pictures[c.id] = URL.createObjectURL(b); img.src = pictures[c.id];
+    }).catch(function () {});
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  var GRIP = '<svg viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>';
+
+  function render(z) {
+    zone = z;
+    document.title = (z.title || 'Zone') + ' | Zone manager';
+    $('zTitle').textContent = z.title || z.id;
+    var st = $('zState'); st.textContent = z.on ? 'On' : 'Off'; st.classList.toggle('is-off', !z.on);
+    var url = 'https://slomo.tech/zone/?z=' + encodeURIComponent(z.id);
+    $('zLink').textContent = url.replace('https://', ''); $('openZone').href = url;
+    $('zOn').setAttribute('aria-checked', String(z.on)); $('onLabel').textContent = z.on ? 'Zone is on' : 'Zone is off';
+    var r = z.results || {};
+    $('days').textContent = r.days || 7;
+    $('rPlays').textContent = count(r.plays || 0); $('rSlowed').textContent = pct(r.slowed || 0, r.plays || 0);
+    $('rTime').textContent = clock(r.averageOpenMs || 0); $('rPartner').textContent = count(r.partnerViews || 0);
+    var on = z.clips.filter(function (c) { return c.onZone; });
+    var note = $('count'); note.textContent = z.clips.length ? on.length + ' of ' + z.clips.length + ' on the Zone' : '';
+    if (z.clips.length) note.appendChild(el('span', 'desk', ' · drag to change the order'));
+    var list = $('list'); list.textContent = '';
+    if (!z.clips.length) { list.appendChild(el('p', 'empty', 'No clips yet. Upload the first one.')); return; }
+    z.clips.forEach(function (c) { list.appendChild(row(c, on)); });
+  }
+
+  function row(c, on) {
+    var r = el('div', 'clip' + (c.onZone ? '' : ' is-off'));
+    r.dataset.id = c.id;
+    var pos = on.indexOf(c);
+    var grip = el('button', 'grip'); grip.type = 'button'; grip.innerHTML = GRIP; grip.setAttribute('aria-label', 'Drag to move ' + (c.title || 'clip'));
+    if (!c.onZone) grip.disabled = true; else { grip.draggable = true; }
+    var img = el('img', 'pic'); img.alt = ''; picture(img, c);
+    var title = el('div', 'title');
+    var row1 = el('div', 'row1');
+    var name = el('b', '', c.title || 'Clip');
+    var ren = el('button', 'rename', 'Rename'); ren.type = 'button';
+    row1.appendChild(name); row1.appendChild(ren);
+    // On a phone the order is changed with these two arrows, since dragging there scrolls the page.
+    var move = el('span', 'move');
+    [['Up', -1, 'M3 9l5-5 5 5'], ['Down', 1, 'M3 7l5 5 5-5']].forEach(function (m) {
+      var b = el('button'); b.type = 'button'; b.setAttribute('aria-label', 'Move ' + (c.title || 'clip') + ' ' + m[0].toLowerCase());
+      b.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + m[2] + '"/></svg>';
+      b.disabled = !c.onZone || pos + m[1] < 0 || pos + m[1] >= on.length;
+      if (b.disabled) b.style.visibility = 'hidden';
+      b.addEventListener('click', function () { var ids = on.map(function (x) { return x.id; }); ids.splice(pos, 1); ids.splice(pos + m[1], 0, c.id); change('PUT', '/order', { clips: ids }); });
+      move.appendChild(b);
+    });
+    if (c.onZone) row1.appendChild(move);
+    title.appendChild(row1);
+    var len = c.durationMs ? clock(c.durationMs) : '';
+    title.appendChild(el('div', 'meta', [len, count(c.plays) + ' plays', ADDED[c.addedBy] || 'SloMo'].filter(Boolean).join(' · ')));
+    if (c.check === 'low-fps') title.appendChild(el('span', 'flag', 'Check: ' + Math.round(c.fps) + ' fps. It needs 60 fps or more to slow well.'));
+    ren.addEventListener('click', function () {
+      var input = el('input'); input.value = c.title || ''; input.maxLength = 200; input.setAttribute('aria-label', 'Clip name');
+      row1.replaceChild(input, name); ren.hidden = true; input.focus(); input.select();
+      var done = false;
+      function finish(save) {
+        if (done) return; done = true;
+        var v = input.value.trim();
+        if (save && v && v !== c.title) change('PUT', '/clips/' + c.id, { title: v }); else render(zone);
+      }
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+      input.addEventListener('blur', function () { finish(true); });
+    });
+    var sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(c.onZone));
+    sw.setAttribute('aria-label', (c.title || 'Clip') + ' on the Zone');
+    sw.addEventListener('click', function () { sw.disabled = true; sw.setAttribute('aria-checked', String(!c.onZone)); change('PUT', '/clips/' + c.id, { onZone: !c.onZone }).catch(function () {}); });
+    var end = el('div', 'end'); end.appendChild(sw);
+    r.appendChild(grip); r.appendChild(img); r.appendChild(title);
+    [len, ADDED[c.addedBy] || 'SloMo', count(c.plays), pct(c.slowed, c.plays)].forEach(function (t) { r.appendChild(el('span', 'cell', t)); });
+    r.appendChild(end);
+
+    // Dragging a clip that is on the Zone onto another one puts it in that place.
+    grip.addEventListener('dragstart', function (e) { dragId = c.id; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.setDragImage(r, 20, 20); } catch (x) {} });
+    grip.addEventListener('dragend', function () { dragId = null; r.classList.remove('dragging'); clearOver(); });
+    if (c.onZone) {
+      r.addEventListener('dragover', function (e) { if (!dragId || dragId === c.id) return; e.preventDefault(); clearOver(); r.classList.add('over'); });
+      r.addEventListener('drop', function (e) {
+        if (!dragId || dragId === c.id) return; e.preventDefault(); e.stopPropagation();
+        var ids = on.map(function (x) { return x.id; }), from = ids.indexOf(dragId);
+        if (from < 0) return;
+        ids.splice(from, 1); ids.splice(ids.indexOf(c.id), 0, dragId);
+        dragId = null; clearOver(); change('PUT', '/order', { clips: ids });
+      });
+    }
+    return r;
+  }
+  var dragId = null;
+  function clearOver() { var o = document.querySelectorAll('.clip.over'); for (var i = 0; i < o.length; i++) o[i].classList.remove('over'); }
+
+  $('zOn').addEventListener('click', function () { var on = !zone.on; $('zOn').setAttribute('aria-checked', String(on)); change('PUT', '', { on: on }).then(function () { say(on ? 'The Zone is on' : 'The Zone is off. Nobody can open it.'); }, function () {}); });
+  $('copy').addEventListener('click', function () {
+    var url = $('openZone').href;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { say('Link copied'); }, function () { say(url); });
+    else say(url);
+  });
+
+  // ---------- uploads ----------
+  // What the file says about itself: its frame rate, length and size. Read here so a clip under 60 fps can be flagged.
+  function probe(file) {
+    return file.arrayBuffer().then(function (buf) {
+      try {
+        var info = parseMp4(buf), n = info.samples.length, t = info.totalTime;
+        return { fps: n > 1 && t > 0 ? Math.round(100 * n / t) / 100 : 0, ms: Math.round(t * 1000), w: info.width, h: info.height };
+      } catch (e) { return {}; }
+    }, function () { return {}; });
+  }
+  // A picture for the list, taken from the clip a third of a second in.
+  function snapshot(file) {
+    return new Promise(function (resolve) {
+      var v = document.createElement('video'), url = URL.createObjectURL(file), done = false;
+      function end(blob) { if (done) return; done = true; URL.revokeObjectURL(url); resolve(blob || null); }
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.addEventListener('loadeddata', function () { try { v.currentTime = Math.min(0.33, (v.duration || 1) / 2); } catch (e) { end(); } });
+      v.addEventListener('seeked', function () {
+        try {
+          var w = v.videoWidth, h = v.videoHeight, k = Math.min(1, 720 / Math.max(w, h));
+          var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { end(b && b.size <= 600000 ? b : null); }, 'image/jpeg', 0.8);
+        } catch (e) { end(); }
+      });
+      v.addEventListener('error', function () { end(); });
+      setTimeout(end, 8000);
+      v.src = url;
+    });
+  }
+  function send(file, info, line) {
+    return new Promise(function (resolve, reject) {
+      var q = '?name=' + encodeURIComponent(file.name) + (info.fps ? '&fps=' + info.fps : '') + (info.ms ? '&ms=' + info.ms : '') + (info.w ? '&w=' + info.w + '&h=' + info.h : '');
+      var x = new XMLHttpRequest();
+      x.open('POST', API + path('/clips') + q);
+      x.setRequestHeader('authorization', 'Bearer ' + token);
+      x.setRequestHeader('content-type', /\.mov$/i.test(file.name) || file.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4');
+      x.upload.onprogress = function (e) { if (e.lengthComputable) line.fill.style.width = (100 * e.loaded / e.total) + '%'; };
+      x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) {} if (x.status === 200 && d.id) resolve(d.id); else reject(new Error(d.error || 'The upload did not work. Try again.')); };
+      x.onerror = function () { reject(new Error('The upload did not work. Check your connection and try again.')); };
+      x.send(file);
+    });
+  }
+  var queue = Promise.resolve();
+  function addFiles(files) {
+    [].slice.call(files).forEach(function (file) {
+      var li = el('li'), name = el('span', '', file.name), track = el('span', 'track'), fill = el('span', 'fill'), state = el('span', '', 'Waiting');
+      track.appendChild(fill); li.appendChild(name); li.appendChild(track); li.appendChild(state); $('ups').appendChild(li);
+      var line = { fill: fill };
+      function bad(text) { state.textContent = text; state.className = 'bad'; track.hidden = true; }
+      if (!/\.(mp4|mov)$/i.test(file.name) && file.type !== 'video/mp4' && file.type !== 'video/quicktime') { bad('Not an MP4 or MOV'); return; }
+      if (file.size > MAX) { bad('Over 90 MB'); return; }
+      queue = queue.then(function () {
+        state.textContent = 'Checking';
+        return probe(file).then(function (info) {
+          state.textContent = 'Uploading';
+          return send(file, info, line).then(function (id) {
+            fill.style.width = '100%';
+            return snapshot(file).then(function (blob) {
+              if (!blob) return;
+              return fetch(API + path('/clips/' + id + '/picture'), { method: 'PUT', headers: { authorization: 'Bearer ' + token, 'content-type': 'image/jpeg' }, body: blob }).catch(function () {});
+            }).then(function () {
+              state.textContent = info.fps && info.fps < 59 ? 'Uploaded. Flagged: ' + Math.round(info.fps) + ' fps.' : 'Uploaded. It is off the Zone until you switch it on.';
+              return load(zoneId);
+            });
+          });
+        }).catch(function (err) { bad(err.message); });
+      });
+    });
+  }
+  $('upload').addEventListener('click', function () { $('files').click(); });
+  $('files').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+  var drop = $('drop');
+  ['dragenter', 'dragover'].forEach(function (t) { document.addEventListener(t, function (e) { if (dragId || !zone || !e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return; e.preventDefault(); drop.classList.add('over'); }); });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) drop.classList.remove('over'); });
+  document.addEventListener('drop', function (e) {
+    if (dragId || !zone || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files);
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>
