@@ -245,14 +245,16 @@ function createEngine(buf, info, canvas, onError) {
     var want = speed > 0 ? 1 : speed < 0 ? -1 : mode;
     if (want !== mode) { mode = want; restart(); if (mode > 0) startForward(); else startReverse(); evict(); }
     T += speed * dt;
-    // Both ways loop round, so the picture never stops: forward to the start, backwards to the end.
-    if (T >= dur) T -= dur; else if (T < 0) T += dur;
+    // Forward, the clip loops round. Backwards, it waits on the first frame: a rewind never jumps to the end.
+    if (T >= dur) T -= dur; else if (T < 0) T = 0;
     if (T < 0 || T >= dur) T = 0;
-    var desired = indexAt(T), painted = false, starving = false;
+    var desired = indexAt(T), painted = false, starving = false, showing = false;
     var d = mode > 0 ? fwd(k, desired) : fwd(desired, k);
     if (d > N / 2) d = 0;
     if (d === 0) {
-      if (!drawn) { if (cache.has(k)) { paint(k); painted = true; } else starving = true; }
+      // The frame wanted is the one on screen. That is the picture keeping up, not the engine failing:
+      // a rewind waiting at the start of the clip stays here for as long as the finger does.
+      if (!drawn) { if (cache.has(k)) { paint(k); painted = true; } else starving = true; } else showing = true;
     } else {
       var best = -1, s, i;
       for (s = d; s >= 1; s--) { i = ((k + mode * s) % N + N) % N; if (cache.has(i)) { best = i; break; } }
@@ -277,7 +279,7 @@ function createEngine(buf, info, canvas, onError) {
     wasStarved = starving && speed !== 0;
     if (painted) evict();
     pump();
-    return painted;
+    return painted || showing;
   }
   function seek(t) {
     T = Math.max(0, Math.min(dur - 1e-3, t)); k = indexAt(T); drawn = false;

@@ -913,7 +913,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
         if (!v.paused) v.pause();
         if (eff < 0) {
           s.mt += eff * dt;
-          if (s.mt < 0) s.mt = Math.max(0, s.mt + dur - END); // the rewind carries on from the end of the clip
+          if (s.mt < 0) s.mt = 0; // the rewind waits on the first frame, it never jumps to the end
           if (s.mt > dur - END) s.mt = dur - END;
           // One jump at a time, at most 20 a second. A jump the phone never finishes is given up on after half a second.
           if (now - seekAt > 50 && (!v.seeking || now - seekAt > 500) && Math.abs(v.currentTime - s.mt) > 0.02) {
