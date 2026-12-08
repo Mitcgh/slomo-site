@@ -411,7 +411,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
     <div class="stagecol">
       <div class="phone">
         <div class="screen">
-          <div class="stage withsponsor" id="stage" tabindex="0" role="application" aria-label="Video of a tennis serve. Touch it to slow it down, or hold the space bar.">
+          <div class="stage withsponsor" id="stage" tabindex="0" role="application" aria-label="Video of a tennis forehand. Touch it to slow it down, or press the space bar.">
             <video id="v" poster="poster.jpg" playsinline muted loop autoplay preload="auto" disablepictureinpicture></video>
             <canvas id="cv"></canvas>
             <div class="sponsor" aria-hidden="true"><span class="by">Sponsored by</span><img src="logo.svg" alt="" width="360" height="350"></div>
@@ -567,7 +567,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
       <div class="panel">
         <div class="group">
           <label class="btn primary filebtn" for="file">Load your own clip<input type="file" id="file" accept="video/*"></label>
-          <p class="small clipname" id="clipname">Showing: tennis serve at normal speed. It only slows while you touch it.</p>
+          <p class="small clipname" id="clipname">Showing: tennis forehand at normal speed. It only slows while you touch it.</p>
         </div>
         <div class="group">
           <span class="small">Speed while touching</span>
@@ -627,7 +627,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
 
   // Two ways to show the clip. The engine decodes frames itself and paints them, so touch answers on the next screen refresh.
   // Where a browser cannot do that, or the engine fails, the browser's own video player takes over, as before.
-  var eng = null, srcUrl = 'serve.mp4', loadId = 0, audioReady = false, audioTry = 0, noPaint = 0;
+  var eng = null, srcUrl = 'forehand.mp4', loadId = 0, audioReady = false, audioTry = 0, noPaint = 0;
   var canEngine = 'VideoDecoder' in window && 'EncodedVideoChunk' in window && typeof createEngine === 'function';
 
   function useVideo(at) {
@@ -842,7 +842,7 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
     var u = use, ms = function (x) { return Math.round(x * 1000); };
     useReset();
     if (!USAGE.url || u.open < 0.5 || !navigator.sendBeacon) return;
-    var note = { clipRef: srcUrl === 'serve.mp4' ? 'home-demo' : '', platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
+    var note = { clipRef: srcUrl === 'forehand.mp4' ? 'home-demo' : '', platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
     // Sent as plain text so the browser does not have to ask the server's permission first.
     try { navigator.sendBeacon(USAGE.url.replace(/\/$/, '') + '/sdk/plays', JSON.stringify({ key: USAGE.key, surface: 'web', plays: [note] })); } catch (e) {}
@@ -938,8 +938,8 @@ h3, .h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weig
   }
   requestAnimationFrame(frame);
 
-  loadSource('serve.mp4', 0, function () {
-    return fetch('serve.mp4').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
+  loadSource('forehand.mp4', 0, function () {
+    return fetch('forehand.mp4').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
   });
   window.__tts = { engine: function () { return eng; } };
 })();
