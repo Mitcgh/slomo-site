@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SloMo Zone</title>
+<meta name="description" content="Touch a clip to slow it down. Let go and it plays on.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#050608">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SloMo">
+<meta property="og:title" content="SloMo Zone">
+<meta property="og:description" content="Touch a clip to slow it down. Let go and it plays on.">
+<meta property="og:image" content="https://slomo.tech/share.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://slomo-api.george-951.workers.dev" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Follows the board "Zone web · Phone first, cleaner (v2)" in the Figma file SloMo Master. Phone first:
+   the wider layout is the same page with more columns. */
+:root {
+  --bg: #050608;
+  --text: #F5F6F7;
+  --muted: #8A919C;
+  --soft: #AAB1BC;
+  --lime: #BFD45F;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --top: max(14px, env(safe-area-inset-top, 0px));
+  --bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  --left: max(24px, env(safe-area-inset-left, 0px));
+  --right: max(24px, env(safe-area-inset-right, 0px));
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-text-size-adjust: 100%; }
+body.playing-clip { overflow: hidden; overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: 4px; }
+
+/* The dashed slots stand where the event's logo and its partner's logo go. */
+.slot { display: inline-grid; place-items: center; border: 1px dashed rgba(170, 177, 188, 0.7); color: var(--soft); font-size: 9px; font-weight: 500; }
+.slot.logo { width: 28px; height: 28px; border-radius: 50%; }
+.slot.partner { width: 52px; height: 28px; border-radius: 6px; }
+.by { font-size: 11px; color: var(--muted); }
+
+.page { max-width: 1160px; margin: 0 auto; padding: var(--top) var(--right) calc(var(--bottom) + 24px) var(--left); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.event { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.event b { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.presented { display: flex; align-items: center; gap: 8px; flex: none; }
+
+.tabs { display: flex; gap: 22px; margin: 6px 0 18px; }
+.tab { position: relative; min-height: 44px; padding: 0 0 6px; font-size: 14px; color: var(--muted); }
+.tab[aria-selected="true"] { color: var(--text); font-weight: 500; }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px; background: var(--lime); }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 9px; }
+.card { display: flex; flex-direction: column; align-self: start; width: 100%; text-align: left; }
+.card .pic { position: relative; display: block; aspect-ratio: 168 / 216; border-radius: 12px; overflow: hidden; background: #11141a; }
+.card.first { grid-column: 1 / -1; }
+.card.first .pic { aspect-ratio: 345 / 232; }
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .name { display: block; margin-top: 9px; font-size: 14px; font-weight: 500; line-height: 1.25; }
+.card.first .name { font-size: 16px; }
+.card .time { display: block; margin-top: 3px; min-height: 15px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 25px; padding: 0 12px 0 10px; border-radius: 16px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+.card .pill { position: absolute; left: 12px; bottom: 12px; }
+.empty { color: var(--muted); font-size: 15px; padding: 40px 0; }
+.foot { margin-top: 36px; font-size: 12px; color: var(--muted); }
+.foot a { color: var(--soft); }
+
+@media (min-width: 720px) {
+  .grid { grid-template-columns: repeat(4, 1fr); gap: 28px 16px; }
+  .card.first { grid-column: span 2; grid-row: span 2; align-self: stretch; }
+  .card.first .pic { aspect-ratio: auto; flex: 1; min-height: 300px; }
+  .event b { font-size: 17px; }
+}
+
+/* One clip, filling the screen. */
+.stage {
+  position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #000;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer;
+}
+.stage:focus-visible { outline: none; }
+.backdrop { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(0.45); }
+.stage video, .stage canvas, .stage .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage.fit video, .stage.fit canvas, .stage.fit .poster { object-fit: contain; }
+.stage canvas { display: none; }
+.stage.engine canvas { display: block; }
+.stage.engine video { visibility: hidden; }
+.stage.playing .poster { display: none; }
+.shade { position: absolute; left: 0; right: 0; pointer-events: none; }
+.shade.up { top: 0; height: 150px; background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0)); }
+.shade.down { bottom: 0; height: 220px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.7)); }
+.bar-top { position: absolute; top: var(--top); left: max(12px, env(safe-area-inset-left, 0px)); right: max(20px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 4px; pointer-events: none; }
+.bar-top .close { pointer-events: auto; width: 44px; height: 44px; display: grid; place-items: center; }
+.bar-top .close svg { width: 18px; height: 18px; }
+.bar-top b { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-top .by { color: rgba(255, 255, 255, 0.75); }
+.bar-top .slot { color: rgba(255, 255, 255, 0.8); border-color: rgba(255, 255, 255, 0.6); }
+.ring {
+  position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%;
+  border: 2px solid var(--lime); opacity: 0; transform: scale(0.6); transition: opacity 0.18s, transform 0.18s; pointer-events: none;
+}
+.ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--lime); }
+.stage.holding .ring { opacity: 1; transform: scale(1); }
+.stage .hint { position: absolute; left: 50%; bottom: calc(var(--bottom) + 76px); transform: translateX(-50%); pointer-events: none; transition: opacity 0.3s; }
+.stage .hint.gone { opacity: 0; }
+.low { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); right: max(20px, env(safe-area-inset-right, 0px)); bottom: var(--bottom); pointer-events: none; }
+.speed { height: 18px; margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--lime); opacity: 0; transition: opacity 0.15s; }
+.stage.slow .speed { opacity: 1; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.row h1 { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.25; min-width: 0; }
+.share { pointer-events: auto; min-height: 44px; padding: 0 0 0 12px; font-size: 13px; font-weight: 500; color: #fff; }
+.track { height: 2px; margin-top: 4px; background: rgba(255, 255, 255, 0.3); }
+.fill { height: 100%; width: 0; background: var(--lime); }
+.flash {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75); font-size: 14px; font-weight: 500; opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap;
+}
+.flash.on { opacity: 1; }
+.loading { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.25); border-top-color: var(--lime); animation: spin 0.8s linear infinite; }
+.stage.playing .loading { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.message { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--bg); }
+.message h1 { font-size: 22px; font-weight: 500; line-height: 1.25; margin: 0 0 10px; }
+.message p { margin: 0 0 22px; color: var(--muted); line-height: 1.5; }
+.message a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--lime); color: #050608; font-weight: 600; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .loading { animation: none; } .ring, .hint, .speed, .flash { transition: none; } }
+</style>
+</head>
+<body>
+<main class="page" id="page" hidden>
+  <header class="head">
+    <div class="event"><span class="slot logo" aria-hidden="true">Logo</span><b id="zoneName"></b></div>
+    <div class="presented"><span class="by">Presented by</span><span class="slot partner" aria-label="Partner logo goes here">Partner</span></div>
+  </header>
+  <div class="tabs" role="tablist" aria-label="Clips" id="tabs"></div>
+  <div class="grid" id="grid" role="tabpanel"></div>
+  <p class="foot">Touch a clip to slow it down. Let go and it plays on. <a href="https://slomo.tech/">SloMo</a></p>
+</main>
+
+<div class="stage" id="stage" tabindex="0" role="application" aria-label="Clip. Touch it to slow it down, or hold the space bar." hidden>
+  <img class="backdrop" id="backdrop" alt="">
+  <img class="poster" id="poster" alt="">
+  <video id="v" playsinline muted loop preload="auto" disablepictureinpicture crossorigin="anonymous"></video>
+  <canvas id="cv"></canvas>
+  <div class="loading" aria-hidden="true"></div>
+  <div class="shade up"></div>
+  <div class="shade down"></div>
+  <div class="ring" id="ring"></div>
+  <div class="flash" id="flash" role="status"></div>
+  <div class="bar-top">
+    <button class="close" id="close" type="button" aria-label="Back to all clips">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+    <b id="stageZone"></b>
+    <span class="by">Presented by</span><span class="slot partner" aria-hidden="true">Partner</span>
+  </div>
+  <span class="pill hint" id="hint">Touch to slow</span>
+  <div class="low">
+    <div class="speed" id="speed" aria-hidden="true">1/4 speed</div>
+    <div class="row"><h1 id="clipName"></h1><button class="share" id="share" type="button">Share</button></div>
+    <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+  </div>
+</div>
+
+<div class="message" id="gone" hidden>
+  <div>
+    <h1>This Zone isn't here</h1>
+    <p>The address may be wrong, or the Zone may have been switched off.</p>
+    <a href="https://slomo.tech/">See SloMo</a>
+  </div>
+</div>
+
+<script src="../tts-engine.js"></script>
+<script>
+(function () {
+  var API = 'https://slomo-api.george-951.workers.dev';
+  var SLOMO_KEY = 'sm_5e908f8367977fabd93cad5e95f8a7e0';
+  var $ = function (id) { return document.getElementById(id); };
+
+  var q = new URLSearchParams(location.search);
+  var zoneId = (q.get('z') || '').toLowerCase();
+  function gone() { $('page').hidden = true; $('stage').hidden = true; $('gone').hidden = false; document.title = 'Zone not found | SloMo'; }
+  if (!/^[a-z0-9-]{2,40}$/.test(zoneId)) { gone(); return; }
+
+  var clips = [], shown = [], zoneTitle = '';
+
+  // ---------- the Zone: tabs and clips ----------
+
+  // The tabs show what a Zone can be grouped by. Until clips carry a round or a ranking of their own, "Top points"
+  // and "Finals" are sample groupings of the same clips, so the page can be shown working.
+  var TABS = [
+    { name: 'Latest', pick: function (n) { return range(n); } },
+    { name: 'Top points', pick: function (n) { return [2, 0, 4, 5, 1, 3].filter(function (i) { return i < n; }).slice(0, Math.max(1, n - 2)); } },
+    { name: 'Finals', pick: function (n) { return [3, 1, 5].filter(function (i) { return i < n; }); } }
+  ];
+  function range(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+  function clock(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+
+  function showTab(t) {
+    var tabs = $('tabs').children;
+    for (var i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(i === t));
+    shown = TABS[t].pick(clips.length);
+    var grid = $('grid');
+    grid.textContent = '';
+    if (!shown.length) { var p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No clips here yet.'; grid.appendChild(p); return; }
+    shown.forEach(function (ci, pos) {
+      var c = clips[ci];
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'card' + (pos === 0 ? ' first' : '');
+      var pic = document.createElement('span'); pic.className = 'pic';
+      if (c.thumbUrl) { var im = document.createElement('img'); im.src = c.thumbUrl; im.alt = ''; im.loading = pos < 3 ? 'eager' : 'lazy'; pic.appendChild(im); }
+      if (pos === 0) { var pl = document.createElement('span'); pl.className = 'pill'; pl.textContent = 'Touch to slow'; pic.appendChild(pl); }
+      var name = document.createElement('span'); name.className = 'name'; name.textContent = c.title || 'Clip';
+      var time = document.createElement('span'); time.className = 'time'; time.textContent = c.seconds ? clock(c.seconds) : '';
+      c.timeEls.push(time);
+      b.appendChild(pic); b.appendChild(name); b.appendChild(time);
+      b.addEventListener('click', function () { openClip(pos, true); });
+      grid.appendChild(b);
+    });
+  }
+
+  // A clip's length is read from the video itself, a few at a time, so the times fill in without loading the clips.
+  function readLengths() {
+    var i = 0;
+    function next() {
+      if (i >= clips.length) return;
+      var c = clips[i++];
+      if (c.seconds) { next(); return; }
+      var m = document.createElement('video');
+      m.preload = 'metadata'; m.muted = true;
+      var done = false;
+      function finish() {
+        if (done) return; done = true;
+        if (isFinite(m.duration) && m.duration > 0) { c.seconds = m.duration; c.timeEls.forEach(function (el) { el.textContent = clock(c.seconds); }); }
+        if (m.videoWidth) { c.width = m.videoWidth; c.height = m.videoHeight; }
+        m.removeAttribute('src'); try { m.load(); } catch (e) {}
+        next();
+      }
+      m.addEventListener('loadedmetadata', finish);
+      m.addEventListener('error', finish);
+      setTimeout(finish, 8000);
+      m.src = c.videoUrl;
+    }
+    next(); next();
+  }
+
+  // ---------- one clip, full screen ----------
+
+  var v = $('v'), canvas = $('cv'), stage = $('stage'), ring = $('ring'), fill = $('fill'), flash = $('flash'), hint = $('hint'), poster = $('poster'), backdrop = $('backdrop');
+  var s = { holding: false, hold: 0.25, speed: 1, target: 1, manual: false, mt: 0, id: null, x0: 0, y0: 0, t0: 0, dx: 0, dy: 0, key: false, rew: false, turn: 0 };
+  var open = false, at = -1, current = null;
+  var eng = null, srcUrl = '', loadId = 0, noPaint = 0, started = false;
+  var canEngine = 'VideoDecoder' in window && 'EncodedVideoChunk' in window && typeof createEngine === 'function';
+
+  // A clip fills the screen when it is about the screen's own shape. Otherwise it is shown whole, over a soft
+  // copy of its picture: a wide clip on an upright phone, or an upright clip on a wide screen.
+  var clipW = 0, clipH = 0;
+  function shape(w, h) {
+    if (w && h) { clipW = w; clipH = h; }
+    if (!clipW || !clipH) return;
+    var r = (clipW / clipH) / (innerWidth / innerHeight);
+    stage.classList.toggle('fit', r > 1.35 || r < 1 / 1.35);
+  }
+  window.addEventListener('resize', function () { shape(0, 0); });
+  function dropEngine() { if (eng) { try { eng.destroy(); } catch (e) {} eng = null; } stage.classList.remove('engine'); }
+  function useVideo(from) {
+    dropEngine();
+    s.manual = false;
+    v.muted = true; v.src = srcUrl; v.load();
+    if (from > 0) v.addEventListener('loadedmetadata', function h() { v.removeEventListener('loadedmetadata', h); try { v.currentTime = from; } catch (e) {} });
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  }
+  function engineFailed() { if (eng) useVideo(eng.time()); }
+  function tryEngine(buf) {
+    var info;
+    try { info = parseMp4(buf); } catch (e) { return Promise.resolve(false); }
+    return VideoDecoder.isConfigSupported({ codec: info.codec, codedWidth: info.width, codedHeight: info.height, description: info.description }).then(function (r) {
+      if (!r.supported) return false;
+      try { eng = createEngine(buf, info, canvas, engineFailed); } catch (e) { eng = null; return false; }
+      shape(eng.width, eng.height);
+      noPaint = 0;
+      return true;
+    }, function () { return false; });
+  }
+  function loadSource(url) {
+    var id = ++loadId;
+    srcUrl = url;
+    if (!canEngine) { useVideo(0); return; }
+    fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+      if (id !== loadId) return;
+      return tryEngine(buf).then(function (ok) { if (id === loadId && !ok) useVideo(0); });
+    }).catch(function () { if (id === loadId) useVideo(0); });
+  }
+
+  function stopClip() {
+    useSend();
+    loadId++;
+    dropEngine();
+    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+    stage.classList.remove('playing', 'holding', 'slow');
+    s.holding = false; s.id = null; s.key = false; s.target = 1; s.speed = 1; s.manual = false; s.mt = 0;
+    started = false; fill.style.width = '0'; clipW = 0; clipH = 0;
+  }
+  function startClip(pos) {
+    at = pos; current = clips[shown[pos]];
+    $('clipName').textContent = current.title || 'Clip';
+    stage.setAttribute('aria-label', (current.title || 'Clip') + '. Touch it to slow it down, or hold the space bar.');
+    if (current.thumbUrl) { poster.src = current.thumbUrl; backdrop.src = current.thumbUrl; poster.hidden = false; backdrop.hidden = false; }
+    else { poster.hidden = true; backdrop.hidden = true; }
+    shape(current.width, current.height);
+    document.title = (current.title || 'Clip') + ' | ' + (zoneTitle || 'SloMo Zone');
+    loadSource(current.videoUrl);
+  }
+  function clipUrl(c) { return location.pathname + '?z=' + encodeURIComponent(zoneId) + (c ? '&c=' + encodeURIComponent(c.id) : ''); }
+  function openClip(pos, push) {
+    if (pos < 0 || pos >= shown.length) return;
+    if (open) stopClip();
+    open = true;
+    stage.hidden = false; document.body.classList.add('playing-clip');
+    $('page').setAttribute('inert', '');
+    startClip(pos);
+    if (push) history.pushState({ clip: current.id }, '', clipUrl(current));
+    else history.replaceState({ clip: current.id }, '', clipUrl(current));
+    stage.focus({ preventScroll: true });
+  }
+  function closeClip() {
+    if (!open) return;
+    stopClip();
+    open = false; at = -1; current = null;
+    stage.hidden = true; document.body.classList.remove('playing-clip');
+    $('page').removeAttribute('inert');
+    document.title = zoneTitle || 'SloMo Zone';
+  }
+  // Up for the next clip, down for the one before. At either end the clip stays where it is.
+  function step(by) {
+    var to = at + by;
+    if (!open || to < 0 || to >= shown.length) return;
+    stopClip();
+    startClip(to);
+    history.replaceState({ clip: current.id }, '', clipUrl(current));
+  }
+  function say(text) { flash.textContent = text; flash.classList.add('on'); setTimeout(function () { flash.classList.remove('on'); }, 1200); }
+
+  $('close').addEventListener('click', function () {
+    // The list is always the page behind an open clip, so closing is going back.
+    if (history.state && history.state.clip) history.back();
+    else closeClip();
+  });
+  window.addEventListener('popstate', function (e) {
+    var id = e.state && e.state.clip;
+    if (!id) { closeClip(); return; }
+    var pos = -1;
+    shown.forEach(function (ci, p) { if (clips[ci].id === id) pos = p; });
+    if (pos >= 0) openClip(pos, false); else closeClip();
+  });
+  $('share').addEventListener('click', function () {
+    if (!current) return;
+    var url = location.origin + clipUrl(current), title = (current.title || 'Clip') + (zoneTitle ? ' | ' + zoneTitle : '');
+    if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { say('Link copied'); }, function () { say(url); });
+    else say(url);
+  });
+
+  // Touch To Slow, as on the replay page. Touching slows. A small move to the left starts the rewind, and a small
+  // move back to the right catches the forward slow motion again.
+  var REWIND = 0.5, TURN = 12, END = 0.12;
+  function targetFromDrag() {
+    if (performance.now() - s.t0 < 220) { s.turn = s.dx; return s.hold; }
+    if (!s.rew) {
+      if (s.dx > s.turn) s.turn = s.dx;
+      if (s.turn - s.dx > TURN) { s.rew = true; s.turn = s.dx; }
+    } else {
+      if (s.dx < s.turn) s.turn = s.dx;
+      if (s.dx - s.turn > TURN) { s.rew = false; s.turn = s.dx; }
+    }
+    return s.rew ? -REWIND : s.hold;
+  }
+  function startHold(x, y) {
+    s.holding = true;
+    s.x0 = x; s.y0 = y; s.t0 = performance.now(); s.dx = 0; s.dy = 0;
+    s.rew = false; s.turn = 0;
+    s.target = s.hold;
+    hint.classList.add('gone');
+    stage.classList.add('holding');
+    moveRing(x, y);
+  }
+  function endHold(swipeAllowed) {
+    if (!s.holding) return;
+    var quick = performance.now() - s.t0 < 400, far = Math.abs(s.dy) > 70 && Math.abs(s.dy) > 1.5 * Math.abs(s.dx);
+    s.holding = false; s.target = 1;
+    stage.classList.remove('holding');
+    // A quick flick up or down is a move to another clip, not a touch on this one.
+    if (swipeAllowed && quick && far) step(s.dy < 0 ? 1 : -1);
+    else use.holds++;
+  }
+  function moveRing(x, y) { ring.style.left = x + 'px'; ring.style.top = y + 'px'; }
+  function jumpBack(sec) {
+    if (eng) { var te = eng.time() - sec; eng.seek(te < 0 ? te + eng.dur : te); }
+    else {
+      if (!v.duration) return;
+      var t = v.currentTime - sec;
+      v.currentTime = t < 0 ? Math.max(0, v.duration - END + t) : t;
+      s.mt = v.currentTime;
+    }
+    use.jumps++;
+    say('Back 3 seconds');
+  }
+  function onControl(e) { return e.target.closest && e.target.closest('a, button'); }
+  stage.addEventListener('pointerdown', function (e) {
+    if (onControl(e) || s.id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    s.id = e.pointerId;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    startHold(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== s.id) return;
+    s.dx = e.clientX - s.x0; s.dy = e.clientY - s.y0;
+    s.target = targetFromDrag();
+    moveRing(e.clientX, e.clientY);
+  });
+  function up(e) {
+    if (e.pointerId !== s.id) return;
+    s.id = null;
+    endHold(e.type === 'pointerup');
+    if (open && !eng && v.paused) v.play().catch(function () {});
+  }
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  stage.addEventListener('keydown', function (e) {
+    if (onControl(e) && (e.code === 'Space' || e.code === 'Enter')) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!s.key && s.id === null) { s.key = true; startHold(innerWidth / 2, innerHeight / 2); }
+    } else if (e.code === 'ArrowLeft') { e.preventDefault(); jumpBack(3); }
+    else if (e.code === 'ArrowDown') { e.preventDefault(); step(1); }
+    else if (e.code === 'ArrowUp') { e.preventDefault(); step(-1); }
+    else if (e.code === 'Escape') { e.preventDefault(); $('close').click(); }
+  });
+  stage.addEventListener('keyup', function (e) { if (e.code === 'Space' && s.key) { s.key = false; endHold(false); } });
+  v.addEventListener('loadedmetadata', function () { if (!eng) shape(v.videoWidth, v.videoHeight); s.mt = 0; });
+  v.addEventListener('playing', function () { if (open) stage.classList.add('playing'); });
+  v.addEventListener('ended', function () {
+    try { v.currentTime = 0; } catch (e) {}
+    if (!s.manual) v.play().catch(function () {});
+  });
+
+  // How each clip was used on this visit, as counts and times only: how long it was open, how many touches, time
+  // touched and slowed, and the slowest point. Nothing that says who is watching. Sent when a clip is left.
+  var use = null;
+  function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
+  useReset();
+  function useTick(dt, holding, speed) {
+    use.open += dt;
+    if (holding) use.hold += dt;
+    var back = speed < 0;
+    if (back) { use.rewind += dt; if (!use.back) use.rewinds++; }
+    else if (speed === 0) use.frozen += dt;
+    else if (speed < 0.98) use.slow += dt;
+    use.back = back;
+    if (speed < use.min) use.min = speed;
+  }
+  function useSend() {
+    var u = use, c = current, ms = function (x) { return Math.round(x * 1000); };
+    useReset();
+    if (!c || u.open < 0.5 || !navigator.sendBeacon) return;
+    var note = { clipRef: ('zone:' + zoneId + ':' + c.id).slice(0, 80), platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
+                 slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
+    // Sent as plain text so the browser does not have to ask the server's permission first.
+    try { navigator.sendBeacon(API + '/sdk/plays', JSON.stringify({ key: SLOMO_KEY, surface: 'web', plays: [note] })); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') useSend(); });
+  window.addEventListener('pagehide', useSend);
+
+  var last = performance.now();
+  var lastSet = 0, playTry = 0, seekAt = 0, seenT = -1, seenAt = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (!open) return;
+    // Slow motion is the player at a fixed step, and only reverse seeks. As on the replay page.
+    var t = s.target, goal = t >= 0.09 ? Math.min(1, t) : (t > -0.1 ? 0 : t);
+    if (goal > 0) {
+      var from = Math.log(s.speed > 0.1 ? s.speed : 0.1), to = Math.log(goal);
+      var ln = from + (to - from) * (1 - Math.exp(-dt / (eng ? 0.02 : 0.085)));
+      s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
+    } else s.speed = goal;
+    var eff = s.speed;
+    if (started && document.visibilityState === 'visible') useTick(dt, s.holding, eff);
+
+    var dur = v.duration;
+    if (eng) {
+      if (eng.tick(eff, dt, now)) { noPaint = 0; stage.classList.add('engine', 'playing'); started = true; }
+      else if (eff !== 0 && (noPaint += dt) > 3) engineFailed();
+    } else if (dur && isFinite(dur)) {
+      started = true;
+      if (eff > 0) {
+        if (s.manual) { s.manual = false; playTry = 0; seenAt = now; }
+        var cur = v.playbackRate || 1;
+        if ((eff === goal && cur !== eff) || (Math.abs(Math.log(eff / cur)) > 0.07 && now - lastSet > 60)) {
+          try { v.playbackRate = eff; } catch (e) {}
+          lastSet = now;
+        }
+        if (v.paused) {
+          seenAt = now;
+          if (now - playTry > 400) { playTry = now; v.play().catch(function () {}); }
+        } else if (v.currentTime !== seenT) { seenT = v.currentTime; seenAt = now; }
+        else if (now - seenAt > 1200) {
+          seenAt = now; playTry = 0;
+          try { v.pause(); v.currentTime = v.currentTime >= dur - 2 * END ? 0 : v.currentTime + 0.05; } catch (e) {}
+        }
+      } else {
+        if (!s.manual) { s.manual = true; s.mt = v.currentTime; }
+        if (!v.paused) v.pause();
+        if (eff < 0) {
+          s.mt += eff * dt;
+          if (s.mt < 0) s.mt = Math.max(0, s.mt + dur - END);
+          if (s.mt > dur - END) s.mt = dur - END;
+          if (now - seekAt > 50 && (!v.seeking || now - seekAt > 500) && Math.abs(v.currentTime - s.mt) > 0.02) {
+            seekAt = now;
+            try { v.currentTime = s.mt; } catch (e) {}
+          }
+        }
+      }
+    }
+    $('speed').textContent = s.speed < 0 ? 'Rewind' : '1/' + Math.round(1 / s.hold) + ' speed';
+    stage.classList.toggle('slow', s.holding && s.speed < 0.98);
+    if (eng) fill.style.width = (100 * eng.time() / eng.dur) + '%';
+    else if (dur && isFinite(dur)) fill.style.width = (100 * (s.manual ? s.mt : v.currentTime) / dur) + '%';
+  }
+  requestAnimationFrame(frame);
+
+  // ---------- start ----------
+
+  fetch(API + '/zone/' + encodeURIComponent(zoneId))
+    .then(function (r) { if (r.status === 404) throw new Error('gone'); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (z) {
+      zoneTitle = z.title || '';
+      clips = (z.clips || []).filter(function (c) { return c && typeof c.videoUrl === 'string'; }).map(function (c) {
+        return { id: c.id, title: c.title, videoUrl: c.videoUrl, thumbUrl: c.thumbUrl, width: c.width, height: c.height, seconds: c.durationMs ? c.durationMs / 1000 : 0, timeEls: [] };
+      });
+      $('zoneName').textContent = zoneTitle;
+      $('stageZone').textContent = zoneTitle;
+      document.title = zoneTitle ? zoneTitle + ' | SloMo Zone' : 'SloMo Zone';
+      var tabs = $('tabs');
+      TABS.forEach(function (t, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab'); b.textContent = t.name;
+        b.addEventListener('click', function () { showTab(i); });
+        tabs.appendChild(b);
+      });
+      showTab(0);
+      $('page').hidden = false;
+      readLengths();
+      // A link to one clip opens that clip, with the list behind it.
+      var want = q.get('c'), pos = -1;
+      if (want) shown.forEach(function (ci, p) { if (clips[ci].id === want) pos = p; });
+      if (want) history.replaceState(null, '', clipUrl(null));
+      if (pos >= 0) openClip(pos, true);
+    })
+    .catch(gone);
+})();
+</script>
+</body>
+</html>
