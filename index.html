@@ -661,8 +661,12 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
         }
       }
     }
-    rateEl.textContent = Math.abs(s.speed).toFixed(2) + '×';
-    stateEl.textContent = s.speed < -0.02 ? 'Rewind' : s.speed < 0.02 ? 'Frozen' : s.speed < 0.98 ? 'Slow' : 'Full speed';
+    // A held rewind that has reached the first frame waits there: the pill says Start, as in the app.
+    var pos = eng ? eng.time() : (s.manual ? s.mt : v.currentTime);
+    var atStart = s.holding && s.speed < -0.02 && pos <= 0.05;
+    rateEl.textContent = atStart ? 'Start' : Math.abs(s.speed).toFixed(2) + '×';
+    stateEl.textContent = atStart ? '' : s.speed < -0.02 ? 'Rewind' : s.speed < 0.02 ? 'Frozen' : s.speed < 0.98 ? 'Slow' : 'Full speed';
+    stateEl.hidden = atStart;
     if (eng) bar.style.width = (100 * eng.time() / eng.dur) + '%';
     else if (dur && isFinite(dur)) bar.style.width = (100 * (s.manual ? s.mt : v.currentTime) / dur) + '%';
     requestAnimationFrame(frame);
