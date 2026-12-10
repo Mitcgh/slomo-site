@@ -7,6 +7,13 @@
 <meta name="description" content="Look after your SloMo Zone: its clips, their order and how fans used them.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
+<!-- Never shown inside another site's page: a signed-in manager could be tricked into clicking On or Off there.
+     GitHub Pages cannot send the header for this, so the page stays hidden unless it is the whole window. -->
+<style id="unframed">html { display: none !important; }</style>
+<script>
+  if (window.self === window.top) document.getElementById('unframed').remove();
+  else try { window.top.location = window.self.location.href; } catch (e) {}
+</script>
 <meta name="theme-color" content="#050608">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="icon" type="image/png" href="../../favicon.png">
