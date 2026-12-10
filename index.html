@@ -90,6 +90,11 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
 .ring img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ring .dot { inset: auto; left: 43px; top: 43px; width: 10px; height: 10px; }
 .stage.holding .ring { opacity: 1; transform: scale(1); }
+.stage.still { cursor: default; }
+.stage.still .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage.still .ring { left: 62%; top: 56%; opacity: 1; transform: none; }
+.stage.still .track i { width: 44%; }
+.note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .sponsor { position: absolute; left: 16px; bottom: 34px; display: flex; align-items: center; gap: 8px; color: #fff; font-size: 11px; pointer-events: none; }
 .slot { display: flex; align-items: center; justify-content: center; height: 28px; width: 104px; border: 1px dashed rgba(255,255,255,.6); border-radius: 8px; font-weight: 500; }
 .track { position: absolute; left: 16px; right: 16px; bottom: 19px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.28); pointer-events: none; }
@@ -282,18 +287,15 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
         </ul>
       </div>
       <div class="try">
-        <div class="stage" id="stage" tabindex="0" role="application" aria-label="Tennis clip. Touch it to slow it down, or hold the space bar. Left arrow goes back 3 seconds.">
-          <video id="v" poster="golf-poster.jpg" playsinline muted loop autoplay preload="auto" disablepictureinpicture></video>
-          <canvas id="cv"></canvas>
+        <div class="stage still" role="img" aria-label="A tennis serve slowed to a quarter of its speed, with the touch ring under the finger.">
+          <img class="pic" src="img/home/serve-stadium.jpg" alt="">
           <div class="shade"></div>
-          <div class="pill" aria-hidden="true"><span class="rate" id="rate">1.00×</span><span class="state" id="state">Full speed</span></div>
-          <div class="ring" id="ring"><img src="img/home/ring-hero.svg" alt=""><img class="dot" src="img/home/ring-dot.svg" alt=""></div>
+          <div class="pill" aria-hidden="true"><span class="rate">0.25×</span><span class="state">Slow</span></div>
+          <div class="ring" aria-hidden="true"><img src="img/home/ring-hero.svg" alt=""><img class="dot" src="img/home/ring-dot.svg" alt=""></div>
           <div class="sponsor" aria-hidden="true">Presented by<span class="slot">Your sponsor</span></div>
-          <div class="track" aria-hidden="true"><i id="bar"></i></div>
-          <div class="flash" id="flash">Back 3 seconds</div>
-          <div class="fail" id="fail" hidden>This clip could not be played here.</div>
+          <div class="track" aria-hidden="true"><i></i></div>
         </div>
-        <p class="note">Touch the clip to try it</p>
+        <p class="note"><a href="#zone">Try it in a Zone</a></p>
       </div>
     </div>
   </section>
@@ -458,223 +460,5 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
 
 <footer class="foot"><div class="wrap"><span>© 2026 SloMo Technology Ltd</span><span class="flinks"><a href="privacy.html">App privacy</a><a href="support.html">App support</a></span></div></footer>
 
-<script src="tts-engine.js"></script>
-<script>
-// The live clip in the hero: the same Touch To Slow as before on this page, without the extra controls.
-(function () {
-  var v = document.getElementById('v');
-  var canvas = document.getElementById('cv');
-  var stage = document.getElementById('stage');
-  var ring = document.getElementById('ring');
-  var rateEl = document.getElementById('rate');
-  var stateEl = document.getElementById('state');
-  var bar = document.getElementById('bar');
-  var flash = document.getElementById('flash');
-  var fail = document.getElementById('fail');
-
-  var s = { holding: false, hold: 0.25, speed: 1, target: 1, manual: false, mt: 0, id: null, x0: 0, y0: 0, t0: 0, dx: 0, dy: 0, key: false, rew: false, turn: 0 };
-
-  // The engine decodes frames itself and paints them, so touch answers on the next screen refresh.
-  // Where a browser cannot do that, or the engine fails, the browser's own video player takes over.
-  var eng = null, srcUrl = 'golf.mp4', noPaint = 0;
-  var canEngine = 'VideoDecoder' in window && 'EncodedVideoChunk' in window && typeof createEngine === 'function';
-
-  function useVideo(at) {
-    if (eng) { try { eng.destroy(); } catch (e) {} eng = null; }
-    stage.classList.remove('engine');
-    s.manual = false;
-    v.muted = true; v.src = srcUrl; v.load();
-    if (at > 0) v.addEventListener('loadedmetadata', function h() { v.removeEventListener('loadedmetadata', h); try { v.currentTime = at; } catch (e) {} });
-    var p = v.play(); if (p && p.catch) p.catch(function () {});
-  }
-  function engineFailed() { if (eng) useVideo(eng.time()); }
-  function tryEngine(buf) {
-    var info;
-    try { info = parseMp4(buf); } catch (e) { return Promise.resolve(false); }
-    return VideoDecoder.isConfigSupported({ codec: info.codec, codedWidth: info.width, codedHeight: info.height, description: info.description }).then(function (r) {
-      if (!r.supported) return false;
-      try { eng = createEngine(buf, info, canvas, engineFailed); } catch (e) { eng = null; return false; }
-      fail.hidden = true; noPaint = 0;
-      return true;
-    }, function () { return false; });
-  }
-
-  // Touch To Slow. Touching slows. A small move to the left starts the rewind, which runs at one set speed and
-  // carries on while the finger stays there. Moving back to the right a little catches the slow motion again.
-  var REWIND = 0.5, TURN = 12;
-  function targetFromDrag() {
-    if (performance.now() - s.t0 < 220) { s.turn = s.dx; return s.hold; }
-    if (!s.rew) {
-      if (s.dx > s.turn) s.turn = s.dx;
-      if (s.turn - s.dx > TURN) { s.rew = true; s.turn = s.dx; }
-    } else {
-      if (s.dx < s.turn) s.turn = s.dx;
-      if (s.dx - s.turn > TURN) { s.rew = false; s.turn = s.dx; }
-    }
-    return s.rew ? -REWIND : s.hold;
-  }
-  function startHold(x, y) {
-    s.holding = true;
-    s.x0 = x; s.y0 = y; s.t0 = performance.now(); s.dx = 0; s.dy = 0; s.rew = false; s.turn = 0;
-    s.target = s.hold;
-    use.holds++;
-    stage.classList.add('holding');
-    moveRing(x, y);
-  }
-  function endHold(swipeAllowed) {
-    if (!s.holding) return;
-    var quick = performance.now() - s.t0 < 350;
-    if (swipeAllowed && quick && s.dx < -50 && Math.abs(s.dy) < 80) { use.jumps++; rewind(3); }
-    s.holding = false; s.target = 1;
-    stage.classList.remove('holding');
-  }
-  function moveRing(x, y) {
-    var r = stage.getBoundingClientRect();
-    ring.style.left = (x - r.left) + 'px';
-    ring.style.top = (y - r.top) + 'px';
-  }
-  function rewind(sec) {
-    if (eng) eng.seek(Math.max(0, eng.time() - sec));
-    else {
-      if (!v.duration) return;
-      v.currentTime = Math.max(0, v.currentTime - sec);
-      s.mt = v.currentTime;
-    }
-    flash.classList.add('on');
-    setTimeout(function () { flash.classList.remove('on'); }, 600);
-  }
-
-  stage.addEventListener('pointerdown', function (e) {
-    if (s.id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    s.id = e.pointerId;
-    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-    startHold(e.clientX, e.clientY);
-    e.preventDefault();
-  });
-  stage.addEventListener('pointermove', function (e) {
-    if (e.pointerId !== s.id) return;
-    s.dx = e.clientX - s.x0; s.dy = e.clientY - s.y0;
-    s.target = targetFromDrag();
-    moveRing(e.clientX, e.clientY);
-  });
-  function up(e) {
-    if (e.pointerId !== s.id) return;
-    s.id = null;
-    endHold(e.type === 'pointerup');
-    if (!eng && v.paused) v.play().catch(function () {});
-  }
-  stage.addEventListener('pointerup', up);
-  stage.addEventListener('pointercancel', up);
-  stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  stage.addEventListener('keydown', function (e) {
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (!s.key && s.id === null) {
-        s.key = true;
-        var r = stage.getBoundingClientRect();
-        startHold(r.left + r.width / 2, r.top + r.height / 2);
-      }
-    } else if (e.code === 'ArrowLeft') { e.preventDefault(); rewind(3); }
-  });
-  stage.addEventListener('keyup', function (e) { if (e.code === 'Space' && s.key) { s.key = false; endHold(false); } });
-
-  v.addEventListener('loadedmetadata', function () { s.mt = 0; });
-  v.addEventListener('error', function () { if (!eng) fail.hidden = false; });
-  // Phones can lock up if a paused clip is sent to its very last instant, so it is never sent past this short of the end.
-  var END = 0.12;
-  v.addEventListener('ended', function () { try { v.currentTime = 0; } catch (e) {} if (!s.manual) v.play().catch(function () {}); });
-
-  // How the clip was used on this visit, as counts and times only. No video, no touch positions, and nothing that
-  // says who is watching. Sent once when the page is left, to the SloMo API.
-  var USAGE = { url: 'https://slomo-api.george-951.workers.dev', key: 'sm_5e908f8367977fabd93cad5e95f8a7e0' };
-  var use = null;
-  function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
-  useReset();
-  function useTick(dt, holding, speed) {
-    use.open += dt;
-    if (holding) use.hold += dt;
-    var back = speed < 0;
-    if (back) { use.rewind += dt; if (!use.back) use.rewinds++; }
-    else if (speed === 0) use.frozen += dt;
-    else if (speed < 0.98) use.slow += dt;
-    use.back = back;
-    if (speed < use.min) use.min = speed;
-  }
-  function useSend() {
-    var u = use, ms = function (x) { return Math.round(x * 1000); };
-    useReset();
-    if (!USAGE.url || u.open < 0.5 || !navigator.sendBeacon) return;
-    var note = { clipRef: 'home-demo', platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
-                 slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
-    try { navigator.sendBeacon(USAGE.url.replace(/\/$/, '') + '/sdk/plays', JSON.stringify({ key: USAGE.key, surface: 'web', plays: [note] })); } catch (e) {}
-  }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') useSend(); });
-  window.addEventListener('pagehide', useSend);
-
-  var last = performance.now(), lastSet = 0, playTry = 0, seekAt = 0, seenT = -1, seenAt = 0;
-  function frame(now) {
-    var dt = Math.min(0.1, (now - last) / 1000); last = now;
-    var t = s.target, goal;
-    if (t >= 0.09) goal = Math.min(1, t);
-    else if (t > -0.1) goal = 0;
-    else goal = t;
-    // Forward speed eases along a logarithmic curve, which is how a change of speed is felt.
-    if (goal > 0) {
-      var from = Math.log(s.speed > 0.1 ? s.speed : 0.1), to = Math.log(goal);
-      var ln = from + (to - from) * (1 - Math.exp(-dt / (eng ? 0.02 : 0.085)));
-      s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
-    } else s.speed = goal;
-    var eff = s.speed;
-    if (document.visibilityState === 'visible') useTick(dt, s.holding, eff);
-
-    var dur = v.duration;
-    if (eng) {
-      if (eng.tick(eff, dt, now)) { noPaint = 0; stage.classList.add('engine'); }
-      else if (eff !== 0 && (noPaint += dt) > 3) engineFailed();
-    } else if (dur && isFinite(dur)) {
-      if (eff > 0) {
-        if (s.manual) { s.manual = false; playTry = 0; seenAt = now; }
-        var cur = v.playbackRate || 1;
-        if ((eff === goal && cur !== eff) || (Math.abs(Math.log(eff / cur)) > 0.07 && now - lastSet > 60)) {
-          try { v.playbackRate = eff; } catch (e) {}
-          lastSet = now;
-        }
-        if (v.paused) {
-          seenAt = now;
-          if (now - playTry > 400) { playTry = now; v.play().catch(function () {}); }
-        } else if (v.currentTime !== seenT) { seenT = v.currentTime; seenAt = now; }
-        else if (now - seenAt > 1200) {
-          seenAt = now; playTry = 0;
-          try { v.pause(); v.currentTime = v.currentTime >= dur - 2 * END ? 0 : v.currentTime + 0.05; } catch (e) {}
-        }
-      } else {
-        if (!s.manual) { s.manual = true; s.mt = v.currentTime; }
-        if (!v.paused) v.pause();
-        if (eff < 0) {
-          s.mt += eff * dt;
-          if (s.mt < 0) s.mt = 0; // the rewind waits on the first frame, it never jumps to the end
-          if (s.mt > dur - END) s.mt = dur - END;
-          if (now - seekAt > 50 && (!v.seeking || now - seekAt > 500) && Math.abs(v.currentTime - s.mt) > 0.02) {
-            seekAt = now;
-            try { v.currentTime = s.mt; } catch (e) {}
-          }
-        }
-      }
-    }
-    rateEl.textContent = Math.abs(s.speed).toFixed(2) + '×';
-    stateEl.textContent = s.speed < -0.02 ? 'Rewind' : s.speed < 0.02 ? 'Frozen' : s.speed < 0.98 ? 'Slow' : 'Full speed';
-    if (eng) bar.style.width = (100 * eng.time() / eng.dur) + '%';
-    else if (dur && isFinite(dur)) bar.style.width = (100 * (s.manual ? s.mt : v.currentTime) / dur) + '%';
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-
-  if (!canEngine) useVideo(0);
-  else fetch(srcUrl).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-    .then(function (buf) { return tryEngine(buf).then(function (ok) { if (!ok) useVideo(0); }); })
-    .catch(function () { useVideo(0); });
-  window.__tts = { engine: function () { return eng; } };
-})();
-</script>
 </body>
 </html>
