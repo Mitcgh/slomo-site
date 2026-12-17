@@ -47,6 +47,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .slot.logo { width: 28px; height: 28px; border-radius: 50%; }
 .slot.partner { width: 52px; height: 28px; border-radius: 6px; }
 .by { font-size: 11px; color: var(--muted); }
+/* The sponsor's name, when SloMo has set one for the Zone. It takes the place of the dashed slot. */
+.sponsor-name { font-size: 13px; font-weight: 600; color: var(--text); max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .page { max-width: 1160px; margin: 0 auto; padding: var(--top) var(--right) calc(var(--bottom) + 24px) var(--left); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
@@ -560,6 +562,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
         return { id: c.id, title: c.title, videoUrl: c.videoUrl, thumbUrl: c.thumbUrl, width: c.width, height: c.height, seconds: c.durationMs ? c.durationMs / 1000 : 0, timeEls: [] };
       });
       $('zoneName').textContent = zoneTitle;
+      // Who the Zone is presented by, if it has a sponsor: the name goes where the dashed slot stands, as plain text.
+      if (z.sponsor) [].forEach.call(document.querySelectorAll('.slot.partner'), function (slot) {
+        slot.className = 'sponsor-name'; slot.textContent = String(z.sponsor);
+        slot.removeAttribute('aria-hidden'); slot.removeAttribute('aria-label');
+      });
       $('stageZone').textContent = zoneTitle;
       document.title = zoneTitle ? zoneTitle + ' | SloMo Zone' : 'SloMo Zone';
       var tabs = $('tabs');
