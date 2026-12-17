@@ -164,6 +164,7 @@ a { color: inherit; }
 </div>
 
 <script src="../tts-engine.js"></script>
+<script src="../tts-moments.js"></script>
 <script>
 (function () {
   // Where the clip comes from, and where "Open app" goes: SloMo: Touch To Slow on the App Store.
@@ -268,7 +269,7 @@ a { color: inherit; }
   function endHold(swipeAllowed) {
     if (!s.holding) return;
     var quick = performance.now() - s.t0 < 350;
-    if (swipeAllowed && quick && s.dx < -50 && Math.abs(s.dy) < 80) { use.jumps++; rewind(3); }
+    if (swipeAllowed && quick && s.dx < -50 && Math.abs(s.dy) < 80) { use.jumps++; rewind(3); if (mom) mom.jump(clipTime()); }
     s.holding = false; s.target = 1; s.force = true;
     stage.classList.remove('holding');
   }
@@ -342,6 +343,10 @@ a { color: inherit; }
   // How the replay was used on this visit, as counts and times only: how long it was open, how many holds, time
   // held and slowed, and the slowest point. Nothing that says who is watching. Sent once when the page is left,
   // and counted to the partner whose page it is, or to SloMo's website.
+  // With it goes where in the clip it was slowed or run back to, in quarter seconds, which the server adds to
+  // the clip's totals and does not keep with the viewing.
+  var mom = typeof touchMoments === 'function' ? touchMoments() : null;
+  var clipSecs = 0;
   var use = null;
   function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false, stored: 0, switches: 0, mult: 0 }; }
   useReset();
@@ -358,9 +363,11 @@ a { color: inherit; }
   function useSend() {
     var u = use, ms = function (x) { return Math.round(x * 1000); };
     useReset();
+    var moments = mom ? mom.take(clipSecs || clipDur(), ms(u.slow), u.rewinds + u.jumps) : [];
     if (u.open < 0.5 || !navigator.sendBeacon) return;
     var note = { clipRef: 'replay:' + replayId, platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
+    if (moments.length) note.moments = moments;
     // Where the stored speed file was shown: for how long, how many switches to it, and which file.
     if (u.stored > 0.05 && u.mult) { note.storedMs = Math.min(ms(u.stored), note.openMs); note.storedSwitches = Math.max(1, u.switches); note.storedMult = u.mult; }
     // Sent as plain text so the browser does not have to ask the server's permission first.
@@ -430,7 +437,8 @@ a { color: inherit; }
       s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
     } else s.speed = goal;
     var eff = s.speed;
-    if (started && document.visibilityState === 'visible') useTick(dt, s.holding, eff);
+    // While the stored speed file is the picture, the place in the clip is the file's time divided by its multiplier.
+    if (started && document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, sv && sv.on ? v2.currentTime / sv.mult : clipTime(), eff); }
 
     // While touched and running forward slowly, the stored speed file is the picture, and the clip waits.
     if (sv && sv.ready) {
@@ -520,7 +528,8 @@ a { color: inherit; }
       }
       if (c.caption) stage.setAttribute('aria-label', c.caption + '. Touch it to slow it down, or hold the space bar.');
       loadSource(c.videoUrl, 0);
-      setUpStored(c.versions, c.durationMs ? c.durationMs / 1000 : 0);
+      clipSecs = c.durationMs ? c.durationMs / 1000 : 0;
+      setUpStored(c.versions, clipSecs);
       requestAnimationFrame(frame);
       stage.focus({ preventScroll: true });
     })

@@ -458,6 +458,7 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
 <footer class="foot"><div class="wrap"><span>© 2026 SloMo Technology Ltd</span><span class="flinks"><a href="privacy.html">App privacy</a><a href="support.html">App support</a></span></div></footer>
 
 <script src="tts-engine.js"></script>
+<script src="tts-moments.js"></script>
 <script>
 // The live clip in the hero: the same Touch To Slow as before on this page, without the extra controls.
 (function () {
@@ -523,7 +524,7 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
   function endHold(swipeAllowed) {
     if (!s.holding) return;
     var quick = performance.now() - s.t0 < 350;
-    if (swipeAllowed && quick && s.dx < -50 && Math.abs(s.dy) < 80) { use.jumps++; rewind(3); }
+    if (swipeAllowed && quick && s.dx < -50 && Math.abs(s.dy) < 80) { use.jumps++; rewind(3); if (mom) mom.jump(clipPos()); }
     s.holding = false; s.target = 1;
     stage.classList.remove('holding');
   }
@@ -585,7 +586,11 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
 
   // How the clip was used on this visit, as counts and times only. No video, no touch positions, and nothing that
   // says who is watching. Sent once when the page is left, to the SloMo API.
+  // With it goes where in the clip it was slowed or run back to, in quarter seconds, which the server adds to
+  // the clip's totals and does not keep with the viewing.
   var USAGE = { url: 'https://slomo-api.george-951.workers.dev', key: 'sm_5e908f8367977fabd93cad5e95f8a7e0' };
+  var mom = typeof touchMoments === 'function' ? touchMoments() : null;
+  function clipPos() { return eng ? eng.time() : (s.manual ? s.mt : v.currentTime); }
   var use = null;
   function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
   useReset();
@@ -602,9 +607,13 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
   function useSend() {
     var u = use, ms = function (x) { return Math.round(x * 1000); };
     useReset();
+    // The server takes the home page clip as two minutes at most.
+    var dur = eng ? eng.dur : v.duration;
+    var moments = mom ? mom.take(Math.min(120, dur > 0 && isFinite(dur) ? dur : 120), ms(u.slow), u.rewinds + u.jumps) : [];
     if (!USAGE.url || u.open < 0.5 || !navigator.sendBeacon) return;
     var note = { clipRef: 'home-demo', platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
+    if (moments.length) note.moments = moments;
     try { navigator.sendBeacon(USAGE.url.replace(/\/$/, '') + '/sdk/plays', JSON.stringify({ key: USAGE.key, surface: 'web', plays: [note] })); } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') useSend(); });
@@ -624,7 +633,7 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
       s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
     } else s.speed = goal;
     var eff = s.speed;
-    if (document.visibilityState === 'visible') useTick(dt, s.holding, eff);
+    if (document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, clipPos(), eff); }
 
     var dur = v.duration;
     if (eng) {
