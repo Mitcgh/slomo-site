@@ -125,7 +125,61 @@ dl { margin: 0; }
 .center h1 { font-size: 24px; font-weight: 600; margin: 0 0 10px; }
 .center p { color: var(--muted); line-height: 1.5; font-size: 15px; }
 
+/* Moments: follows the frame "8 · Moments" on the "Partner platform · v1" page of the Figma file. */
+.mhead { display: flex; align-items: flex-start; gap: 16px 24px; flex-wrap: wrap; }
+.mhead .back { color: var(--muted); font-size: 13px; min-height: 32px; }
+.mhead h1 { font-size: 28px; font-weight: 500; margin: 0; line-height: 1.2; }
+.mhead .sub { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.mhead .mtools { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn.white { background: #fff; color: var(--ink); font-size: 13px; font-weight: 500; border-radius: 12px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0; }
+.chip { height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--line); color: var(--muted); font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: #14171d; color: var(--text); }
+.spans { display: flex; gap: 6px; }
+.spans .chip { height: 32px; padding: 0 11px; font-size: 12px; }
+.tiles.five { grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.tiles.five .tile { background: #0c0e12; padding: 15px 15px 16px; min-height: 96px; }
+.tiles.five dt { font-size: 12px; }
+.tiles.five dd { font-size: 26px; font-weight: 500; margin-top: 8px; }
+.mgrid { display: grid; grid-template-columns: minmax(0, 700fr) minmax(0, 408fr); gap: 20px; margin-top: 20px; }
+.mpanel { background: #0c0e12; border: 1px solid var(--line); border-radius: 12px; padding: 17px 19px 19px; min-width: 0; }
+.mpanel h2 { font-size: 13px; font-weight: 500; }
+.mpanel .cap b { display: block; font-size: 13px; font-weight: 500; margin-top: 22px; }
+.mpanel .cap span { display: block; color: var(--muted); font-size: 12px; line-height: 17px; margin-top: 5px; max-width: 250px; min-height: 34px; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 141px; margin-top: 10px; padding: 0 4px; }
+.bars i { flex: 1 1 0; min-width: 2px; border-radius: 3px; background: #5a626e; }
+.bars i.peak { background: var(--lime); }
+.axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 8px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.mpanel hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.backhead { display: flex; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.bars.back { height: 29px; margin-top: 10px; }
+.bars.back i { border-radius: 2px; background: #2a3038; }
+.bars.back i.peak { background: var(--text); }
+.tops { list-style: none; margin: 14px 0 0; padding: 0; }
+.tops li { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.tops li:first-child { padding-top: 4px; }
+.tops li:last-child { border-bottom: 0; }
+.tops .still { flex: none; width: 72px; height: 54px; border-radius: 6px; background: #151920; object-fit: cover; display: block; }
+.tops .what { min-width: 0; flex: 1; }
+.tops .when { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tops .label { min-height: 28px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tops .label.none { color: var(--muted); font-weight: 400; text-decoration: underline; text-decoration-color: var(--off); text-underline-offset: 3px; }
+.tops input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+.tops .nums { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.mpanel .foot { color: var(--muted); font-size: 12px; line-height: 17px; margin: 14px 0 0; }
+.tops-panel { grid-column: 2; grid-row: 1 / span 2; }
+.sponsor { grid-column: 1; }
+.sponsor dt { color: var(--muted); font-size: 12px; margin-top: 16px; }
+.sponsor dd { font-size: 20px; font-weight: 500; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.mempty { color: var(--muted); line-height: 1.5; margin: 28px 0 0; max-width: 560px; }
+
 @media (max-width: 860px) {
+  .tiles.five { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tiles.five .tile { min-height: 0; }
+  .tiles.five dd { font-size: 22px; }
+  .mgrid { grid-template-columns: 1fr; }
+  .sponsor, .tops-panel { grid-column: auto; grid-row: auto; }
+  .mhead .mtools { margin-left: 0; width: 100%; }
   .wrap { padding-top: 24px; }
   .zone h1 { font-size: 22px; }
   .slot { width: 36px; height: 36px; }
@@ -206,7 +260,7 @@ dl { margin: 0; }
     </div>
   </section>
 
-  <div class="head2"><h2>Results · last <span id="days">7</span> days</h2></div>
+  <div class="head2"><h2>Results · last <span id="days">7</span> days</h2><button class="btn second" id="toMoments" type="button">Moments</button></div>
   <dl class="tiles">
     <div class="tile"><dt>Plays</dt><dd id="rPlays">0</dd></div>
     <div class="tile"><dt>Fans who slowed</dt><dd id="rSlowed">0%</dd></div>
@@ -225,6 +279,56 @@ dl { margin: 0; }
   <ul class="ups" id="ups" aria-live="polite"></ul>
 </main>
 
+<!-- Moments: where in each clip it was slowed and run back to. -->
+<main class="wrap" id="moments" hidden>
+  <div class="mhead">
+    <div style="min-width:0">
+      <button class="back" id="mBack" type="button">Back to the Zone</button>
+      <h1>Moments</h1>
+      <p class="sub" id="mSub"></p>
+    </div>
+    <div class="mtools">
+      <div class="spans" id="mSpans" role="group" aria-label="How far back"></div>
+      <button class="btn white" id="mDown" type="button">Download moments report</button>
+    </div>
+  </div>
+  <div class="chips" id="mChips" role="group" aria-label="Clip"></div>
+  <div id="mBody">
+    <dl class="tiles five">
+      <div class="tile"><dt>Opened</dt><dd id="mOpened">0</dd></div>
+      <div class="tile"><dt>Touched at least once</dt><dd id="mTouched">0%</dd></div>
+      <div class="tile"><dt>Most slowed moment</dt><dd id="mPeak">-</dd></div>
+      <div class="tile"><dt>Ran back to that moment</dt><dd id="mRan">0</dd></div>
+      <div class="tile"><dt>Typical time slowed on it</dt><dd id="mHold">-</dd></div>
+    </dl>
+    <div class="mgrid">
+      <section class="mpanel" aria-labelledby="mChartH">
+        <h2 id="mChartH">Where it was slowed, second by second</h2>
+        <p class="cap" style="margin:0"><b id="mCapWhen"></b><span id="mCapWhat"></span></p>
+        <div class="bars" id="mBars" role="img"></div>
+        <div class="axis" id="mAxis" aria-hidden="true"></div>
+        <hr>
+        <div class="backhead"><span>Where it was run back to</span><span id="mBackCap"></span></div>
+        <div class="bars back" id="mBackBars" role="img"></div>
+      </section>
+      <section class="mpanel tops-panel" aria-labelledby="mTopH">
+        <h2 id="mTopH">Top moments in this clip</h2>
+        <ol class="tops" id="mTops"></ol>
+        <p class="foot">SloMo marks the time. The name is typed by you.</p>
+      </section>
+      <section class="mpanel sponsor" id="mSponsor" aria-labelledby="mSponsorH" hidden>
+        <h2 id="mSponsorH"></h2>
+        <dl>
+          <dt>Viewings that slowed the top moment</dt><dd id="mSpSlowed">0</dd>
+          <dt>Time slowed on the top moment</dt><dd id="mSpTime">0 s</dd>
+        </dl>
+        <p class="foot" id="mSpNote"></p>
+      </section>
+    </div>
+  </div>
+  <p class="mempty" id="mEmpty" hidden></p>
+</main>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../../tts-engine.js"></script>
@@ -234,7 +338,7 @@ dl { margin: 0; }
   var KEY = 'slomo.zone.manager';
   var MAX = 94371840;
   var $ = function (id) { return document.getElementById(id); };
-  var views = ['signIn', 'none', 'choose', 'manager'];
+  var views = ['signIn', 'none', 'choose', 'manager', 'moments'];
   function show(id) { views.forEach(function (v) { $(v).hidden = v !== id; }); }
   function say(text) { var t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
 
@@ -305,8 +409,9 @@ dl { margin: 0; }
   }
   function load(id) {
     zoneId = id;
-    history.replaceState(null, '', location.pathname + '?z=' + encodeURIComponent(id));
-    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); show('manager'); }, function (err) { say(err.message); });
+    var q = new URLSearchParams(location.search), wantMoments = q.get('v') === 'moments', wantClip = q.get('c');
+    history.replaceState(null, '', location.pathname + '?z=' + encodeURIComponent(id) + (wantMoments ? '&v=moments' + (wantClip ? '&c=' + encodeURIComponent(wantClip) : '') : ''));
+    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else show('manager'); }, function (err) { say(err.message); });
   }
   function path(rest) { return '/manage/zones/' + encodeURIComponent(zoneId) + (rest || ''); }
   function change(method, rest, body) { return api(method, path(rest), body).then(function (z) { if (z && z.clips) render(z); return z; }, function (err) { say(err.message); if (zone) render(zone); throw err; }); }
@@ -498,6 +603,177 @@ dl { margin: 0; }
   document.addEventListener('drop', function (e) {
     if (dragId || !zone || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
     e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files);
+  });
+
+  // ---------- Moments ----------
+  // For one clip: where it was slowed and run back to, as totals by quarter second. Counts of viewings, never people.
+  var mo = { clip: null, days: 30, data: null, seq: 0 };
+  function stamp(ms) {
+    var s = Math.max(0, ms) / 1000, whole = Math.floor(s), frac = Math.round((s - whole) * 100);
+    var tail = frac % 10 ? ('0' + frac).slice(-2) : String(frac / 10);
+    return Math.floor(whole / 60) + ':' + ('0' + (whole % 60)).slice(-2) + '.' + tail;
+  }
+  function secs(ms) { return (Math.round(ms / 100) / 10).toFixed(1) + ' s'; }
+  function lasted(ms) {
+    var s = ms / 1000;
+    if (s < 90) return Math.round(s) + ' s';
+    if (s < 5400) return Math.round(s / 60) + ' min';
+    return (Math.round(s / 360) / 10) + ' h';
+  }
+  function share(x) { return x === null || x === undefined ? '' : Math.round(100 * x) + '%'; }
+  function dayText(d) { return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  var SPAN_NAMES = { 7: '7 days', 30: '30 days', 90: '90 days', 365: '1 year' };
+
+  function openMoments(clipId, push) {
+    if (!zone || !zone.clips.length) { say('Add a clip first'); return; }
+    var c = zone.clips.filter(function (x) { return x.id === clipId; })[0] || zone.clips.filter(function (x) { return x.onZone; })[0] || zone.clips[0];
+    mo.clip = c;
+    if (push) history.pushState(null, '', location.pathname + '?z=' + encodeURIComponent(zoneId) + '&v=moments&c=' + encodeURIComponent(c.id));
+    $('mBack').textContent = 'Back to ' + (zone.title || 'the Zone');
+    var chips = $('mChips'); chips.textContent = '';
+    zone.clips.forEach(function (x) {
+      var b = el('button', 'chip', x.title || 'Untitled clip'); b.type = 'button';
+      b.setAttribute('aria-pressed', String(x.id === c.id));
+      b.addEventListener('click', function () { openMoments(x.id, true); });
+      chips.appendChild(b);
+    });
+    show('moments');
+    loadMoments();
+  }
+  function loadMoments() {
+    var seq = ++mo.seq, c = mo.clip;
+    api('GET', path('/clips/' + encodeURIComponent(c.id) + '/moments?days=' + mo.days)).then(function (m) {
+      if (seq === mo.seq) drawMoments(m);
+    }, function (err) { if (seq === mo.seq) say(err.message); });
+  }
+  function drawMoments(m) {
+    mo.data = m; mo.days = m.days;
+    var c = mo.clip, top = m.top[0] || null;
+    var to = new Date(), from = new Date(to.getTime() - (m.days - 1) * 86400000);
+    $('mSub').textContent = (m.clip.title || 'Untitled clip') + '. ' + dayText(from) + ' to ' + dayText(to) + '.';
+    var spans = $('mSpans'); spans.textContent = '';
+    (m.spans || [30]).forEach(function (d) {
+      var b = el('button', 'chip', SPAN_NAMES[d] || d + ' days'); b.type = 'button';
+      b.setAttribute('aria-pressed', String(d === m.days));
+      b.addEventListener('click', function () { mo.days = d; loadMoments(); });
+      spans.appendChild(b);
+    });
+    var none = !m.buckets.length;
+    $('mBody').hidden = none; $('mEmpty').hidden = !none; $('mDown').disabled = none;
+    if (none) {
+      $('mEmpty').textContent = m.plays
+        ? 'This clip was opened ' + count(m.plays) + (m.plays === 1 ? ' time' : ' times') + ' in this period, and nobody slowed it or ran it back on the Zone page. Moments appear here when they do.'
+        : 'Nothing yet for this clip in this period. Moments appear here once it has been slowed or run back on the Zone page.';
+      return;
+    }
+    $('mOpened').textContent = count(m.plays);
+    $('mTouched').textContent = pct(m.touched, m.plays);
+    $('mPeak').textContent = top ? stamp(top.atMs) : '-';
+    $('mRan').textContent = top ? count(top.ranBack) : '0';
+    $('mHold').textContent = top ? secs(top.averageSlowMs) : '-';
+    $('mCapWhen').textContent = top ? stamp(top.atMs) + (top.label ? '  ' + top.label : '') : '';
+    $('mCapWhat').textContent = top ? (top.share === null ? count(top.slowed) + ' viewings' : share(top.share) + ' of viewings') + ' slowed here, for ' + secs(top.averageSlowMs).replace(' s', ' seconds') + ' on average' : 'Nobody has slowed this clip yet. It has been run back.';
+
+    // The bars. A long clip is drawn in wider steps so each bar can still be seen.
+    var last = m.buckets[m.buckets.length - 1][0];
+    var n = Math.max(last + 1, c && c.durationMs ? Math.ceil(c.durationMs / m.stepMs) : 0, 8);
+    var group = Math.ceil(n / 96), cols = Math.ceil(n / group), slowed = [], backs = [], i;
+    for (i = 0; i < cols; i++) { slowed.push(0); backs.push(0); }
+    m.buckets.forEach(function (b) { var k = Math.floor(b[0] / group); if (b[1] > slowed[k]) slowed[k] = b[1]; backs[k] += b[3]; });
+    var maxS = Math.max.apply(null, slowed), maxB = Math.max.apply(null, backs), peakCol = top ? Math.floor(top.bucket / group) : -1;
+    function bars(host, values, max, floor, isPeak) {
+      host.textContent = '';
+      values.forEach(function (v, k) {
+        var bar = document.createElement('i');
+        bar.style.height = (max ? Math.max(floor, Math.round(100 * v / max)) : floor) + '%';
+        if (isPeak(v, k)) bar.className = 'peak';
+        host.appendChild(bar);
+      });
+    }
+    bars($('mBars'), slowed, maxS, 6, function (v, k) { return maxS > 0 && Math.abs(k - peakCol) <= 2 && v >= maxS / 2; });
+    bars($('mBackBars'), backs, maxB, 10, function (v) { return maxB > 0 && v >= maxB * 0.8; });
+    $('mBars').setAttribute('aria-label', top ? 'Most slowed at ' + stamp(top.atMs) + ', by ' + count(top.slowed) + ' viewings.' : 'Not slowed yet.');
+    var axis = $('mAxis'); axis.textContent = '';
+    for (i = 0; i <= 4; i++) axis.appendChild(el('span', '', clock(n * m.stepMs * i / 4)));
+    var backAt = -1, backMost = 0;
+    m.buckets.forEach(function (b) { if (b[3] > backMost) { backMost = b[3]; backAt = b[0]; } });
+    $('mBackCap').textContent = backMost ? 'Most run-backs land at ' + stamp(backAt * m.stepMs) : 'Nobody has run it back yet';
+    $('mBackBars').setAttribute('aria-label', backMost ? 'Most run-backs land at ' + stamp(backAt * m.stepMs) + ': ' + count(backMost) + '.' : 'Not run back yet.');
+
+    // The top moments, each with the picture at that time where the clip is on the Zone, and a name to type.
+    var tops = $('mTops'); tops.textContent = '';
+    m.top.forEach(function (t) {
+      var li = document.createElement('li'), still;
+      if (c.onZone) {
+        still = document.createElement('video'); still.muted = true; still.playsInline = true; still.preload = 'metadata';
+        still.src = API + '/media/clips/' + encodeURIComponent(c.id) + '/video#t=' + (t.atMs / 1000).toFixed(2);
+        still.setAttribute('aria-hidden', 'true'); still.tabIndex = -1;
+      } else { still = document.createElement('img'); still.alt = ''; picture(still, c); }
+      still.className = 'still';
+      var what = el('div', 'what'), when = el('div', 'when'), name = el('button', 'label' + (t.label ? '' : ' none'), t.label || 'Name this moment');
+      name.type = 'button';
+      when.appendChild(el('span', '', stamp(t.atMs))); when.appendChild(name);
+      name.addEventListener('click', function () {
+        var input = document.createElement('input'); input.value = t.label || ''; input.maxLength = 40;
+        input.setAttribute('aria-label', 'Name for the moment at ' + stamp(t.atMs));
+        when.replaceChild(input, name); input.focus(); input.select();
+        var done = false;
+        function finish(save) {
+          if (done) return; done = true;
+          var text = input.value.trim();
+          if (!save || text === (t.label || '')) { when.replaceChild(name, input); return; }
+          var at = t.labelBucket === null || t.labelBucket === undefined ? t.bucket : t.labelBucket;
+          api('PUT', path('/clips/' + encodeURIComponent(c.id) + '/moments/' + at), { label: text, days: mo.days }).then(function (again) {
+            drawMoments(again); say(text ? 'Named' : 'Name taken away');
+          }, function (err) { say(err.message); when.replaceChild(name, input); });
+        }
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+        input.addEventListener('blur', function () { finish(true); });
+      });
+      what.appendChild(when);
+      what.appendChild(el('div', 'nums', (t.share === null ? count(t.slowed) : share(t.share)) + ' slowed  ·  ' + secs(t.averageSlowMs) + ' each  ·  ' + count(t.ranBack) + ' ran back'));
+      li.appendChild(still); li.appendChild(what); tops.appendChild(li);
+    });
+    if (!m.top.length) tops.appendChild(el('li', 'nums', 'No moment has been slowed yet.'));
+
+    var sp = $('mSponsor'); sp.hidden = !(m.sponsor && top);
+    if (m.sponsor && top) {
+      $('mSponsorH').textContent = 'For the sponsor: ' + m.sponsor;
+      $('mSpSlowed').textContent = count(top.slowed);
+      $('mSpTime').textContent = lasted(top.slowMs);
+      $('mSpNote').textContent = m.sponsor + ' was named on ' + count(m.sponsorViews) + ' of ' + count(m.plays) + ' viewings of this clip. Counted as totals for each clip. No fan is identified.';
+    }
+  }
+  // The report is a file of the same totals, one row for each quarter second, to open in a spreadsheet.
+  function cell(v) {
+    var t = String(v === null || v === undefined ? '' : v);
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  $('mDown').addEventListener('click', function () {
+    var m = mo.data; if (!m || !m.buckets.length) return;
+    var names = {}; m.labels.forEach(function (l) { names[l.bucket] = l.label; });
+    var rows = [['Zone', zone.title || zone.id], ['Clip', m.clip.title || ''], ['Period', 'Last ' + m.days + ' days'], ['Opened', m.plays], ['Touched at least once', m.touched], [],
+      ['Time in the clip', 'Viewings that slowed it here', 'Seconds slowed here in all', 'Times run back to here', 'Name']];
+    m.buckets.forEach(function (b) { rows.push([stamp(b[0] * m.stepMs), b[1], (b[2] / 1000).toFixed(1), b[3], names[b[0]] || '']); });
+    var text = rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));
+    a.download = 'SloMo moments ' + (m.clip.title || m.clip.id).replace(/[^A-Za-z0-9 _.-]+/g, ' ').trim().slice(0, 60) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $('toMoments').addEventListener('click', function () { openMoments(null, true); });
+  function leaveMoments(push) {
+    mo.seq++;
+    if (push) history.pushState(null, '', location.pathname + '?z=' + encodeURIComponent(zoneId));
+    if (zone) show('manager');
+  }
+  $('mBack').addEventListener('click', function () { leaveMoments(true); });
+  window.addEventListener('popstate', function () {
+    var q = new URLSearchParams(location.search);
+    if (!zone) return;
+    if (q.get('v') === 'moments') openMoments(q.get('c'), false); else leaveMoments(false);
   });
 
   start();
