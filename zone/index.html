@@ -465,6 +465,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   // With it goes where in the clip it was slowed or run back to, in quarter seconds, which the server adds to
   // the clip's totals and does not keep with the viewing.
   var mom = typeof touchMoments === 'function' ? touchMoments() : null;
+  // A pass from the server for each viewing, so it can be told from a made-up note. See tts-moments.js.
+  var pass = typeof viewingPass === 'function' && window.fetch ? viewingPass(API) : null;
+  function clipRef(c) { return ('zone:' + zoneId + ':' + c.id).slice(0, 80); }
   function clipPos() { return eng ? eng.time() : (s.manual ? s.mt : v.currentTime); }
   var use = null;
   function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
@@ -484,10 +487,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
     useReset();
     var dur = eng ? eng.dur : v.duration;
     var moments = mom ? mom.take(c && c.seconds ? c.seconds : dur, ms(u.slow), u.rewinds + u.jumps) : [];
+    var passNow = pass ? pass.take(c ? clipRef(c) : '') : null;
     if (!c || u.open < 0.5 || !navigator.sendBeacon) return;
-    var note = { clipRef: ('zone:' + zoneId + ':' + c.id).slice(0, 80), platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
+    var note = { clipRef: clipRef(c), platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
     if (moments.length) note.moments = moments;
+    if (passNow) note.pass = passNow;
     // Sent as plain text so the browser does not have to ask the server's permission first.
     try { navigator.sendBeacon(API + '/sdk/plays', JSON.stringify({ key: SLOMO_KEY, surface: 'web', plays: [note] })); } catch (e) {}
   }
@@ -508,7 +513,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
       s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
     } else s.speed = goal;
     var eff = s.speed;
-    if (started && document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, clipPos(), eff); }
+    if (started && document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, clipPos(), eff); if (pass && current) pass.want(SLOMO_KEY, clipRef(current)); }
 
     var dur = v.duration;
     if (eng) {
