@@ -590,6 +590,8 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
   // the clip's totals and does not keep with the viewing.
   var USAGE = { url: 'https://slomo-api.george-951.workers.dev', key: 'sm_5e908f8367977fabd93cad5e95f8a7e0' };
   var mom = typeof touchMoments === 'function' ? touchMoments() : null;
+  // A pass from the server for each viewing, so it can be told from a made-up note. See tts-moments.js.
+  var pass = typeof viewingPass === 'function' && window.fetch && USAGE.url ? viewingPass(USAGE.url) : null;
   function clipPos() { return eng ? eng.time() : (s.manual ? s.mt : v.currentTime); }
   var use = null;
   function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false }; }
@@ -610,10 +612,12 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
     // The server takes the home page clip as two minutes at most.
     var dur = eng ? eng.dur : v.duration;
     var moments = mom ? mom.take(Math.min(120, dur > 0 && isFinite(dur) ? dur : 120), ms(u.slow), u.rewinds + u.jumps) : [];
+    var passNow = pass ? pass.take('home-demo') : null;
     if (!USAGE.url || u.open < 0.5 || !navigator.sendBeacon) return;
     var note = { clipRef: 'home-demo', platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
     if (moments.length) note.moments = moments;
+    if (passNow) note.pass = passNow;
     try { navigator.sendBeacon(USAGE.url.replace(/\/$/, '') + '/sdk/plays', JSON.stringify({ key: USAGE.key, surface: 'web', plays: [note] })); } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') useSend(); });
@@ -633,7 +637,7 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
       s.speed = Math.abs(to - ln) < 0.02 ? goal : Math.exp(ln);
     } else s.speed = goal;
     var eff = s.speed;
-    if (document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, clipPos(), eff); }
+    if (document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, clipPos(), eff); if (pass) pass.want(USAGE.key, 'home-demo'); }
 
     var dur = v.duration;
     if (eng) {

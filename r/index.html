@@ -346,6 +346,8 @@ a { color: inherit; }
   // With it goes where in the clip it was slowed or run back to, in quarter seconds, which the server adds to
   // the clip's totals and does not keep with the viewing.
   var mom = typeof touchMoments === 'function' ? touchMoments() : null;
+  // A pass from the server for each viewing, so it can be told from a made-up note. See tts-moments.js.
+  var pass = typeof viewingPass === 'function' && window.fetch ? viewingPass(API) : null;
   var clipSecs = 0;
   var use = null;
   function useReset() { use = { open: 0, hold: 0, slow: 0, frozen: 0, rewind: 0, holds: 0, rewinds: 0, jumps: 0, min: 1, back: false, stored: 0, switches: 0, mult: 0 }; }
@@ -364,10 +366,12 @@ a { color: inherit; }
     var u = use, ms = function (x) { return Math.round(x * 1000); };
     useReset();
     var moments = mom ? mom.take(clipSecs || clipDur(), ms(u.slow), u.rewinds + u.jumps) : [];
+    var passNow = pass ? pass.take('replay:' + replayId) : null;
     if (u.open < 0.5 || !navigator.sendBeacon) return;
     var note = { clipRef: 'replay:' + replayId, platform: 'web', openMs: ms(u.open), holds: u.holds, holdMs: ms(u.hold),
                  slowMs: ms(u.slow), frozenMs: ms(u.frozen), rewinds: u.rewinds, rewindMs: ms(u.rewind), jumpBacks: u.jumps, minSpeed: Math.round(u.min * 1000) / 1000 };
     if (moments.length) note.moments = moments;
+    if (passNow) note.pass = passNow;
     // Where the stored speed file was shown: for how long, how many switches to it, and which file.
     if (u.stored > 0.05 && u.mult) { note.storedMs = Math.min(ms(u.stored), note.openMs); note.storedSwitches = Math.max(1, u.switches); note.storedMult = u.mult; }
     // Sent as plain text so the browser does not have to ask the server's permission first.
@@ -438,7 +442,7 @@ a { color: inherit; }
     } else s.speed = goal;
     var eff = s.speed;
     // While the stored speed file is the picture, the place in the clip is the file's time divided by its multiplier.
-    if (started && document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, sv && sv.on ? v2.currentTime / sv.mult : clipTime(), eff); }
+    if (started && document.visibilityState === 'visible') { useTick(dt, s.holding, eff); if (mom) mom.tick(dt, sv && sv.on ? v2.currentTime / sv.mult : clipTime(), eff); if (pass) pass.want(usageKey, 'replay:' + replayId); }
 
     // While touched and running forward slowly, the stored speed file is the picture, and the clip waits.
     if (sv && sv.ready) {

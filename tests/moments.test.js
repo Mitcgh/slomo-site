@@ -60,3 +60,34 @@ test('a list is never past the end of the clip, never more than 480 places, and 
   m.tick(0.1, NaN, 0.5); m.tick(0.1, -1, 0.5); m.jump(Infinity);
   assert.deepEqual(m.take(10, 1000, 5), []);
 });
+
+test('a viewing pass is asked for once for each viewing, and only a pass for the same clip is sent back', async () => {
+  const { viewingPass } = touchMoments;
+  const sent = [];
+  let answer = { pass: 'ab'.repeat(16) };
+  const pass = viewingPass('https://api.test/', (url, text) => { sent.push([url, JSON.parse(text)]); return Promise.resolve(answer); });
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  // Asked once, however many times the page ticks.
+  for (let i = 0; i < 50; i++) pass.want('sm_key', 'zone:ao:clip1');
+  assert.deepEqual(sent, [['https://api.test/sdk/pass', { key: 'sm_key', clipRef: 'zone:ao:clip1' }]]);
+  await settle();
+  // Taken with the viewing, for the clip it was asked for, and gone after.
+  assert.equal(pass.take('zone:ao:clip2'), null);
+  pass.want('sm_key', 'zone:ao:clip1'); await settle();
+  assert.equal(pass.take('zone:ao:clip1'), 'ab'.repeat(16));
+  assert.equal(pass.take('zone:ao:clip1'), null);
+  assert.equal(sent.length, 2);
+  // An answer that arrives after the viewing has ended is not used for the next one.
+  const waiting = [];
+  const slow = viewingPass('https://api.test', () => new Promise((r) => { waiting.push(r); }));
+  slow.want('k', 'a'); assert.equal(slow.take('a'), null);
+  slow.want('k', 'b'); waiting[0]({ pass: 'cd'.repeat(16) }); await settle();
+  assert.equal(slow.take('b'), null);
+  // No pass, a pass of the wrong shape, a failed request or no key: the page carries on with none.
+  for (const bad of [{ pass: null }, { pass: '<b>' }, {}, null]) { answer = bad; pass.want('sm_key', 'x'); await settle(); assert.equal(pass.take('x'), null); }
+  const broken = viewingPass('https://api.test', () => Promise.reject(new Error('offline')));
+  broken.want('k', 'x'); await settle(); assert.equal(broken.take('x'), null);
+  const thrown = viewingPass('https://api.test', () => { throw new Error('blocked'); });
+  thrown.want('k', 'x'); assert.equal(thrown.take('x'), null);
+  const before = sent.length; pass.want('', 'x'); pass.want('k', ''); assert.equal(sent.length, before);
+});

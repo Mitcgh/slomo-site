@@ -41,4 +41,34 @@ function touchMoments() {
     reset: reset
   };
 }
-if (typeof module !== 'undefined') module.exports = touchMoments;
+
+/* A viewing pass. When a viewing begins, the page asks the SloMo server for a pass for that clip, and sends it */
+/* back with the viewing when it ends. The server can then tell a viewing on a real page from a made-up note. */
+/* A pass is a random number for one clip. It says nothing about who is watching. If none comes, the page works */
+/* just the same and the viewing is sent without one. */
+function viewingPass(api, send) {
+  var asked = null, got = null, turn = 0;
+  var post = send || function (url, text) {
+    return fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: text }).then(function (r) { return r.json(); });
+  };
+  return {
+    /* Called while a viewing runs, with the key and the clip's name. Asks once for each viewing. */
+    want: function (key, ref) {
+      if (!key || !ref || asked === ref) return;
+      asked = ref; got = null;
+      var mine = ++turn;
+      try {
+        post(String(api).replace(/\/$/, '') + '/sdk/pass', JSON.stringify({ key: key, clipRef: ref })).then(function (d) {
+          if (mine === turn && d && typeof d.pass === 'string' && /^[0-9a-f]{32}$/.test(d.pass)) got = d.pass;
+        }, function () {});
+      } catch (e) {}
+    },
+    /* The pass for the viewing that is ending, if one came for this clip, and a fresh start for the next viewing. */
+    take: function (ref) {
+      var pass = asked === ref ? got : null;
+      asked = null; got = null; turn++;
+      return pass;
+    }
+  };
+}
+if (typeof module !== 'undefined') { module.exports = touchMoments; module.exports.viewingPass = viewingPass; }
