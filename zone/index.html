@@ -232,19 +232,20 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
     });
   }
 
-  // A clip's length is read from the video itself, a few at a time, so the times fill in without loading the clips.
+  // A clip's length and shape are read from the video itself when the server does not have them both, a few at a
+  // time, so the times fill in and a clip opens in the right shape without loading the clips.
   function readLengths() {
     var i = 0;
     function next() {
       if (i >= clips.length) return;
       var c = clips[i++];
-      if (c.seconds) { next(); return; }
+      if (c.seconds && c.width && c.height) { next(); return; }
       var m = document.createElement('video');
       m.preload = 'metadata'; m.muted = true;
       var done = false;
       function finish() {
         if (done) return; done = true;
-        if (isFinite(m.duration) && m.duration > 0) { c.seconds = m.duration; c.timeEls.forEach(function (el) { el.textContent = clock(c.seconds); }); }
+        if (!c.seconds && isFinite(m.duration) && m.duration > 0) { c.seconds = m.duration; c.timeEls.forEach(function (el) { el.textContent = clock(c.seconds); }); }
         if (m.videoWidth) { c.width = m.videoWidth; c.height = m.videoHeight; }
         m.removeAttribute('src'); try { m.load(); } catch (e) {}
         next();
