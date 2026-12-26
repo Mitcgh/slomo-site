@@ -193,7 +193,7 @@ dl { margin: 0; }
 .reps th:first-child, .reps td:first-child { text-align: left; padding-left: 0; }
 .reps td { text-align: right; padding: 14px 0 14px 12px; border-bottom: 1px solid var(--line); }
 .reps tr:last-child td { border-bottom: 0; }
-.reps td:first-child { max-width: 0; width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reps td:first-child { width: 46%; overflow-wrap: anywhere; }
 .dots { list-style: none; margin: 14px 0 0; padding: 0; }
 .dots li { position: relative; padding: 0 0 18px 18px; font-size: 13px; line-height: 19px; }
 .dots li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 3px; background: var(--lime); }
@@ -330,7 +330,7 @@ dl { margin: 0; }
     <button class="btn primary" id="upload" type="button">Upload clips</button>
     <input id="files" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden>
   </div>
-  <div class="cols" aria-hidden="true"><span></span><span></span><span>Clip</span><span>Length</span><span>Added by</span><span>Plays</span><span>Slowed</span><span style="text-align:right">On the Zone</span></div>
+  <div class="cols" aria-hidden="true"><span></span><span></span><span>Clip</span><span>Length</span><span>Added by</span><span>Viewings</span><span>Slowed</span><span style="text-align:right">On the Zone</span></div>
   <div id="list"></div>
   <div class="drop" id="drop">Drop clips here to upload. MP4 or MOV, up to 90 MB each. Each clip is checked: under 60 fps is flagged. New clips start off the Zone.</div>
   <ul class="ups" id="ups" aria-live="polite"></ul>
@@ -493,7 +493,7 @@ dl { margin: 0; }
     api('POST', '/auth/email/start', { email: address }).then(function () {
       $('sentTo').textContent = address;
       $('emailForm').hidden = true; $('codeForm').hidden = false; $('code').value = ''; $('code').focus();
-    }, function (err) { said.textContent = err.message; }).then(function () { b.disabled = false; });
+    }, function (err) { said.textContent = why(err); }).then(function () { b.disabled = false; });
   });
   $('codeForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -501,7 +501,7 @@ dl { margin: 0; }
     var b = e.target.querySelector('button[type=submit]'); b.disabled = true;
     api('POST', '/auth/email/verify', { email: address, code: $('code').value.trim() }).then(function (r) {
       keep(r.token); start();
-    }, function (err) { said.textContent = err.message; }).then(function () { b.disabled = false; });
+    }, function (err) { said.textContent = why(err); }).then(function () { b.disabled = false; });
   });
   $('again').addEventListener('click', function () { $('codeForm').hidden = true; $('emailForm').hidden = false; $('email').focus(); });
   $('out').addEventListener('click', function () {
@@ -533,7 +533,7 @@ dl { margin: 0; }
     zoneId = id;
     var q = new URLSearchParams(location.search), wantMoments = q.get('v') === 'moments', wantSponsor = q.get('v') === 'sponsor', wantClip = q.get('c');
     history.replaceState(null, '', location.pathname + '?z=' + encodeURIComponent(id) + (wantMoments ? '&v=moments' + (wantClip ? '&c=' + encodeURIComponent(wantClip) : '') : wantSponsor ? '&v=sponsor' : ''));
-    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else if (wantSponsor) openSponsor(false); else show('manager'); }, function (err) { if (err.status !== 401) trouble(err); });
+    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else if (wantSponsor) openSponsor(false); else show('manager'); }, function (err) { if (err.status === 401) return; if (zone && zone.id === id) say(why(err), true); else trouble(err); });
   }
   function path(rest) { return '/manage/zones/' + encodeURIComponent(zoneId) + (rest || ''); }
   function change(method, rest, body) { return api(method, path(rest), body).then(function (z) { if (z && z.clips) render(z); return z; }, function (err) { say(why(err), true); if (zone) render(zone); throw err; }); }
@@ -750,6 +750,8 @@ dl { margin: 0; }
   var SPAN_NAMES = { 7: '7 days', 30: '30 days', 90: '90 days', 365: '1 year' };
 
   function openMoments(clipId, push) {
+    // Nothing of this view is on screen yet: if its figures cannot be fetched, say so and do not show noughts.
+    mo.shown = false;
     if (!zone || !zone.clips.length) { say('Add a clip first'); return; }
     var c = zone.clips.filter(function (x) { return x.id === clipId; })[0] || zone.clips.filter(function (x) { return x.onZone; })[0] || zone.clips[0];
     mo.clip = c;
@@ -768,8 +770,8 @@ dl { margin: 0; }
   function loadMoments() {
     var seq = ++mo.seq, c = mo.clip;
     api('GET', path('/clips/' + encodeURIComponent(c.id) + '/moments?days=' + mo.days)).then(function (m) {
-      if (seq === mo.seq) drawMoments(m);
-    }, function (err) { if (seq === mo.seq) say(why(err), true); });
+      if (seq === mo.seq) { mo.shown = true; drawMoments(m); }
+    }, function (err) { if (seq !== mo.seq) return; if (mo.shown) say(why(err), true); else trouble(err); });
   }
   function drawMoments(m) {
     mo.data = m; mo.days = m.days;
@@ -894,6 +896,7 @@ dl { margin: 0; }
   // What the Zone's sponsor got: viewings that carried its name, as totals. Every name and figure goes in as text.
   var sp = { days: 30, who: '', data: null, seq: 0 };
   function openSponsor(push) {
+    sp.shown = false;
     if (!zone) return;
     mo.seq++;
     if (push) history.pushState(null, '', location.pathname + '?z=' + encodeURIComponent(zoneId) + '&v=sponsor');
@@ -904,8 +907,8 @@ dl { margin: 0; }
   function loadSponsor() {
     var seq = ++sp.seq;
     api('GET', path('/sponsor?days=' + sp.days + (sp.who ? '&for=' + encodeURIComponent(sp.who) : ''))).then(function (r) {
-      if (seq === sp.seq) drawSponsor(r);
-    }, function (err) { if (seq === sp.seq) say(why(err), true); });
+      if (seq === sp.seq) { sp.shown = true; drawSponsor(r); }
+    }, function (err) { if (seq !== sp.seq) return; if (sp.shown) say(why(err), true); else trouble(err); });
   }
   function drawSponsor(r) {
     sp.data = r; sp.days = r.days; sp.who = r.sponsor || '';
