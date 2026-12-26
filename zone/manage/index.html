@@ -456,7 +456,8 @@ dl { margin: 0; }
   var MAX = 94371840;
   var $ = function (id) { return document.getElementById(id); };
   var views = ['signIn', 'none', 'trouble', 'choose', 'manager', 'moments', 'sponsor'];
-  function show(id) { views.forEach(function (v) { $(v).hidden = v !== id; }); }
+  var showing = '';
+  function show(id) { showing = id; views.forEach(function (v) { $(v).hidden = v !== id; }); }
   // A message about something that went wrong stays up long enough to read.
   function say(text, long) { var t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { t.classList.remove('on'); }, long ? 7000 : 2200); }
 
@@ -533,7 +534,10 @@ dl { margin: 0; }
     zoneId = id;
     var q = new URLSearchParams(location.search), wantMoments = q.get('v') === 'moments', wantSponsor = q.get('v') === 'sponsor', wantClip = q.get('c');
     history.replaceState(null, '', location.pathname + '?z=' + encodeURIComponent(id) + (wantMoments ? '&v=moments' + (wantClip ? '&c=' + encodeURIComponent(wantClip) : '') : wantSponsor ? '&v=sponsor' : ''));
-    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else if (wantSponsor) openSponsor(false); else show('manager'); }, function (err) { if (err.status === 401) return; if (zone && zone.id === id) say(why(err), true); else trouble(err); });
+    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else if (wantSponsor) openSponsor(false); else show('manager'); }, function (err) { if (err.status === 401) return; 
+      // With the Zone on screen now, it stays and the reason is said. With nothing of it on screen, the page says so and offers another go.
+      if (showing === 'manager' || showing === 'moments' || showing === 'sponsor') say(why(err), true); else trouble(err);
+    });
   }
   function path(rest) { return '/manage/zones/' + encodeURIComponent(zoneId) + (rest || ''); }
   function change(method, rest, body) { return api(method, path(rest), body).then(function (z) { if (z && z.clips) render(z); return z; }, function (err) { say(why(err), true); if (zone) render(zone); throw err; }); }
