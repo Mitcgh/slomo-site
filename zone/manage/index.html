@@ -650,12 +650,14 @@ dl { margin: 0; }
   });
 
   // ---------- uploads ----------
-  // What the file says about itself: its frame rate, length and size. Read here so a clip under 60 fps can be flagged.
+  // What the file says about itself: its frame rate and length. Read here so a clip under 60 fps can be flagged.
+  // Its shape is not sent: a phone clip filmed upright is stored on its side, and the Zone page believes a shape it
+  // is given. With none, the page measures the clip as the browser shows it.
   function probe(file) {
     return file.arrayBuffer().then(function (buf) {
       try {
         var info = parseMp4(buf), n = info.samples.length, t = info.totalTime;
-        return { fps: n > 1 && t > 0 ? Math.round(100 * n / t) / 100 : 0, ms: Math.round(t * 1000), w: info.width, h: info.height };
+        return { fps: n > 1 && t > 0 ? Math.round(100 * n / t) / 100 : 0, ms: Math.round(t * 1000) };
       } catch (e) { return {}; }
     }, function () { return {}; });
   }
@@ -681,7 +683,7 @@ dl { margin: 0; }
   }
   function send(file, info, line) {
     return new Promise(function (resolve, reject) {
-      var q = '?name=' + encodeURIComponent(file.name) + (info.fps ? '&fps=' + info.fps : '') + (info.ms ? '&ms=' + info.ms : '') + (info.w ? '&w=' + info.w + '&h=' + info.h : '');
+      var q = '?name=' + encodeURIComponent(file.name) + (info.fps ? '&fps=' + info.fps : '') + (info.ms ? '&ms=' + info.ms : '');
       var x = new XMLHttpRequest();
       x.open('POST', API + path('/clips') + q);
       x.setRequestHeader('authorization', 'Bearer ' + token);
