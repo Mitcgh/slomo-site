@@ -188,16 +188,12 @@ dl { margin: 0; }
 .stdform { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
 .stdform input { width: 84px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
 .stdform .btn { min-height: 34px; padding: 0 12px; font-size: 13px; font-weight: 500; }
-.rates { list-style: none; margin: 14px 0 0; padding: 0; }
-.rates li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-.rates li:last-child { border-bottom: 0; }
-.rates span { color: var(--muted); }
 .reps { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .reps th { color: var(--muted); font-size: 12px; font-weight: 400; text-align: right; padding: 0 0 10px 12px; border-bottom: 1px solid var(--line); }
 .reps th:first-child, .reps td:first-child { text-align: left; padding-left: 0; }
 .reps td { text-align: right; padding: 14px 0 14px 12px; border-bottom: 1px solid var(--line); }
 .reps tr:last-child td { border-bottom: 0; }
-.reps td:first-child { max-width: 0; width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reps td:first-child { width: 46%; overflow-wrap: anywhere; }
 .dots { list-style: none; margin: 14px 0 0; padding: 0; }
 .dots li { position: relative; padding: 0 0 18px 18px; font-size: 13px; line-height: 19px; }
 .dots li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 3px; background: var(--lime); }
@@ -214,7 +210,7 @@ dl { margin: 0; }
   #sponsor h1 { font-size: 24px; color: #111; }
   #sponsor .sub, #sponsor .small, #sponsor .tile dt, #sponsor .reps th, #sponsor .foot { color: #555 !important; }
   #sponsor .tile, #sponsor .mpanel { background: #fff !important; border-color: #d0d4da !important; break-inside: avoid; }
-  #sponsor .reps td, #sponsor .reps th, #sponsor .rates li { border-color: #d0d4da !important; }
+  #sponsor .reps td, #sponsor .reps th { border-color: #d0d4da !important; }
   #sponsor .sgrid { display: block; }
   #sponsor .mpanel { margin-top: 14px; }
   #sponsor .tiles { margin-top: 16px; }
@@ -293,6 +289,13 @@ dl { margin: 0; }
   <p>You are signed in as <span id="noneWho"></span>, and no Zone has been set up with that address. Ask your SloMo contact to add it, or sign out and use another address.</p>
 </main>
 
+<!-- Shown when the page could not load what it needs, so it is never left blank. -->
+<main class="wrap center" id="trouble" hidden>
+  <h1>That did not load</h1>
+  <p id="troubleWhy"></p>
+  <p><button class="btn primary" id="troubleAgain" type="button">Try again</button></p>
+</main>
+
 <main class="wrap" id="choose" hidden>
   <h1 style="font-size:24px;font-weight:600;margin:0">Your Zones</h1>
   <div class="pick" id="pick"></div>
@@ -316,10 +319,10 @@ dl { margin: 0; }
 
   <div class="head2"><h2>Results · last <span id="days">7</span> days</h2><button class="btn second" id="toMoments" type="button">Moments</button><button class="btn second" id="toSponsor" type="button" style="margin-left:0">Sponsor report</button></div>
   <dl class="tiles">
-    <div class="tile"><dt>Plays</dt><dd id="rPlays">0</dd></div>
-    <div class="tile"><dt>Fans who slowed</dt><dd id="rSlowed">0%</dd></div>
+    <div class="tile"><dt>Viewings</dt><dd id="rPlays">0</dd></div>
+    <div class="tile"><dt>Viewings slowed</dt><dd id="rSlowed">0%</dd></div>
     <div class="tile"><dt>Time on a clip</dt><dd id="rTime">0:00</dd></div>
-    <div class="tile"><dt>Partner views</dt><dd id="rPartner">0</dd></div>
+    <div class="tile"><dt>Sponsor viewings</dt><dd id="rPartner">0</dd></div>
   </dl>
 
   <div class="head2">
@@ -327,7 +330,7 @@ dl { margin: 0; }
     <button class="btn primary" id="upload" type="button">Upload clips</button>
     <input id="files" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden>
   </div>
-  <div class="cols" aria-hidden="true"><span></span><span></span><span>Clip</span><span>Length</span><span>Added by</span><span>Plays</span><span>Slowed</span><span style="text-align:right">On the Zone</span></div>
+  <div class="cols" aria-hidden="true"><span></span><span></span><span>Clip</span><span>Length</span><span>Added by</span><span>Viewings</span><span>Slowed</span><span style="text-align:right">On the Zone</span></div>
   <div id="list"></div>
   <div class="drop" id="drop">Drop clips here to upload. MP4 or MOV, up to 90 MB each. Each clip is checked: under 60 fps is flagged. New clips start off the Zone.</div>
   <ul class="ups" id="ups" aria-live="polite"></ul>
@@ -420,16 +423,6 @@ dl { margin: 0; }
           <button class="btn second" type="submit">Save</button>
         </form>
       </section>
-      <section class="mpanel noprint" aria-labelledby="sRateH">
-        <h2 id="sRateH">Rate card</h2>
-        <ul class="rates">
-          <li>Sponsored replays, one event<span>£ to set</span></li>
-          <li>Each 1,000 touches<span>£ to set</span></li>
-          <li>Season package<span>£ to set</span></li>
-          <li>SloMo's share<span>% to set</span></li>
-        </ul>
-        <p class="foot">No prices are set yet. These are the lines to decide.</p>
-      </section>
       <section class="mpanel" aria-labelledby="sTopH">
         <h2 id="sTopH">Top sponsored replays</h2>
         <table class="reps">
@@ -462,9 +455,11 @@ dl { margin: 0; }
   var KEY = 'slomo.zone.manager';
   var MAX = 94371840;
   var $ = function (id) { return document.getElementById(id); };
-  var views = ['signIn', 'none', 'choose', 'manager', 'moments', 'sponsor'];
-  function show(id) { views.forEach(function (v) { $(v).hidden = v !== id; }); }
-  function say(text) { var t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
+  var views = ['signIn', 'none', 'trouble', 'choose', 'manager', 'moments', 'sponsor'];
+  var showing = '';
+  function show(id) { showing = id; views.forEach(function (v) { $(v).hidden = v !== id; }); }
+  // A message about something that went wrong stays up long enough to read.
+  function say(text, long) { var t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { t.classList.remove('on'); }, long ? 7000 : 2200); }
 
   // The sign-in token is kept in this browser only, until Sign out. It is sent to the SloMo API and nowhere else.
   var token = null;
@@ -472,6 +467,10 @@ dl { margin: 0; }
   if (token && !/^[0-9a-f]{64}$/.test(token)) token = null;
   function keep(t) { token = t; try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) {} }
 
+  // A request the browser could not make at all has no words of its own worth showing.
+  function why(err) { return err && err.status ? err.message : 'The page could not reach SloMo. Check your connection and try again.'; }
+  // The page has nothing to show: say why, and offer another go, instead of a blank page.
+  function trouble(err) { $('troubleWhy').textContent = why(err); show('trouble'); }
   function api(method, path, body) {
     var opt = { method: method, headers: {} };
     if (token) opt.headers.authorization = 'Bearer ' + token;
@@ -495,7 +494,7 @@ dl { margin: 0; }
     api('POST', '/auth/email/start', { email: address }).then(function () {
       $('sentTo').textContent = address;
       $('emailForm').hidden = true; $('codeForm').hidden = false; $('code').value = ''; $('code').focus();
-    }, function (err) { said.textContent = err.message; }).then(function () { b.disabled = false; });
+    }, function (err) { said.textContent = why(err); }).then(function () { b.disabled = false; });
   });
   $('codeForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -503,7 +502,7 @@ dl { margin: 0; }
     var b = e.target.querySelector('button[type=submit]'); b.disabled = true;
     api('POST', '/auth/email/verify', { email: address, code: $('code').value.trim() }).then(function (r) {
       keep(r.token); start();
-    }, function (err) { said.textContent = err.message; }).then(function () { b.disabled = false; });
+    }, function (err) { said.textContent = why(err); }).then(function () { b.disabled = false; });
   });
   $('again').addEventListener('click', function () { $('codeForm').hidden = true; $('emailForm').hidden = false; $('email').focus(); });
   $('out').addEventListener('click', function () {
@@ -529,16 +528,19 @@ dl { margin: 0; }
         pick.appendChild(b);
       });
       show('choose');
-    }, function (err) { if (err.status !== 401) say(err.message); });
+    }, function (err) { if (err.status !== 401) trouble(err); });
   }
   function load(id) {
     zoneId = id;
     var q = new URLSearchParams(location.search), wantMoments = q.get('v') === 'moments', wantSponsor = q.get('v') === 'sponsor', wantClip = q.get('c');
     history.replaceState(null, '', location.pathname + '?z=' + encodeURIComponent(id) + (wantMoments ? '&v=moments' + (wantClip ? '&c=' + encodeURIComponent(wantClip) : '') : wantSponsor ? '&v=sponsor' : ''));
-    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else if (wantSponsor) openSponsor(false); else show('manager'); }, function (err) { say(err.message); });
+    return api('GET', '/manage/zones/' + encodeURIComponent(id)).then(function (z) { render(z); if (wantMoments && z.clips.length) openMoments(wantClip, false); else if (wantSponsor) openSponsor(false); else show('manager'); }, function (err) { if (err.status === 401) return; 
+      // With the Zone on screen now, it stays and the reason is said. With nothing of it on screen, the page says so and offers another go.
+      if (showing === 'manager' || showing === 'moments' || showing === 'sponsor') say(why(err), true); else trouble(err);
+    });
   }
   function path(rest) { return '/manage/zones/' + encodeURIComponent(zoneId) + (rest || ''); }
-  function change(method, rest, body) { return api(method, path(rest), body).then(function (z) { if (z && z.clips) render(z); return z; }, function (err) { say(err.message); if (zone) render(zone); throw err; }); }
+  function change(method, rest, body) { return api(method, path(rest), body).then(function (z) { if (z && z.clips) render(z); return z; }, function (err) { say(why(err), true); if (zone) render(zone); throw err; }); }
 
   // ---------- the Zone and its clips ----------
   function clock(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -752,6 +754,8 @@ dl { margin: 0; }
   var SPAN_NAMES = { 7: '7 days', 30: '30 days', 90: '90 days', 365: '1 year' };
 
   function openMoments(clipId, push) {
+    // Nothing of this view is on screen yet: if its figures cannot be fetched, say so and do not show noughts.
+    mo.shown = false;
     if (!zone || !zone.clips.length) { say('Add a clip first'); return; }
     var c = zone.clips.filter(function (x) { return x.id === clipId; })[0] || zone.clips.filter(function (x) { return x.onZone; })[0] || zone.clips[0];
     mo.clip = c;
@@ -770,8 +774,8 @@ dl { margin: 0; }
   function loadMoments() {
     var seq = ++mo.seq, c = mo.clip;
     api('GET', path('/clips/' + encodeURIComponent(c.id) + '/moments?days=' + mo.days)).then(function (m) {
-      if (seq === mo.seq) drawMoments(m);
-    }, function (err) { if (seq === mo.seq) say(err.message); });
+      if (seq === mo.seq) { mo.shown = true; drawMoments(m); }
+    }, function (err) { if (seq !== mo.seq) return; if (mo.shown) say(why(err), true); else trouble(err); });
   }
   function drawMoments(m) {
     mo.data = m; mo.days = m.days;
@@ -852,7 +856,7 @@ dl { margin: 0; }
           var at = t.labelBucket === null || t.labelBucket === undefined ? t.bucket : t.labelBucket;
           api('PUT', path('/clips/' + encodeURIComponent(c.id) + '/moments/' + at), { label: text, days: mo.days }).then(function (again) {
             drawMoments(again); say(text ? 'Named' : 'Name taken away');
-          }, function (err) { say(err.message); when.replaceChild(name, input); });
+          }, function (err) { say(why(err), true); when.replaceChild(name, input); });
         }
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
         input.addEventListener('blur', function () { finish(true); });
@@ -896,6 +900,7 @@ dl { margin: 0; }
   // What the Zone's sponsor got: viewings that carried its name, as totals. Every name and figure goes in as text.
   var sp = { days: 30, who: '', data: null, seq: 0 };
   function openSponsor(push) {
+    sp.shown = false;
     if (!zone) return;
     mo.seq++;
     if (push) history.pushState(null, '', location.pathname + '?z=' + encodeURIComponent(zoneId) + '&v=sponsor');
@@ -906,8 +911,8 @@ dl { margin: 0; }
   function loadSponsor() {
     var seq = ++sp.seq;
     api('GET', path('/sponsor?days=' + sp.days + (sp.who ? '&for=' + encodeURIComponent(sp.who) : ''))).then(function (r) {
-      if (seq === sp.seq) drawSponsor(r);
-    }, function (err) { if (seq === sp.seq) say(err.message); });
+      if (seq === sp.seq) { sp.shown = true; drawSponsor(r); }
+    }, function (err) { if (seq !== sp.seq) return; if (sp.shown) say(why(err), true); else trouble(err); });
   }
   function drawSponsor(r) {
     sp.data = r; sp.days = r.days; sp.who = r.sponsor || '';
@@ -957,7 +962,7 @@ dl { margin: 0; }
     var rows = $('sRows'); rows.textContent = '';
     r.clips.forEach(function (c) {
       var tr = document.createElement('tr');
-      [c.title || 'Untitled clip', count(c.plays), pct(c.touched, c.plays), c.mostSlowedAtMs === null || c.mostSlowedAtMs === undefined ? '-' : stamp(c.mostSlowedAtMs), lasted(c.slowMs)].forEach(function (text) {
+      [(c.title || 'Untitled clip') + (c.gone ? ' (no longer on the Zone)' : ''), count(c.plays), pct(c.touched, c.plays), c.mostSlowedAtMs === null || c.mostSlowedAtMs === undefined ? '-' : stamp(c.mostSlowedAtMs), lasted(c.slowMs)].forEach(function (text) {
         tr.appendChild(el('td', '', text));
       });
       rows.appendChild(tr);
@@ -969,7 +974,7 @@ dl { margin: 0; }
     if (!isFinite(seconds) || seconds < 0 || seconds > 3600) { say('Give the time in seconds, up to an hour'); return; }
     api('PUT', path('/standard-video'), { seconds: seconds, days: sp.days, for: sp.who }).then(function (r) {
       $('sStd').blur(); drawSponsor(r); say(seconds ? 'Saved' : 'Figure taken away');
-    }, function (err) { say(err.message); });
+    }, function (err) { say(why(err), true); });
   });
   $('sDown').addEventListener('click', function () { if (sp.data && sp.data.plays) window.print(); });
   $('toSponsor').addEventListener('click', function () { openSponsor(true); });
@@ -986,6 +991,7 @@ dl { margin: 0; }
     if (q.get('v') === 'moments') openMoments(q.get('c'), false); else if (q.get('v') === 'sponsor') openSponsor(false); else leaveMoments(false);
   });
 
+  $('troubleAgain').addEventListener('click', function () { show('signIn'); $('emailForm').hidden = true; $('codeForm').hidden = true; start(); });
   start();
 })();
 </script>
