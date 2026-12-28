@@ -282,7 +282,7 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
         </ul>
       </div>
       <div class="try">
-        <div class="stage" id="stage" tabindex="0" role="application" aria-label="Tennis clip. Touch it to slow it down, or hold the space bar. Left arrow goes back 3 seconds.">
+        <div class="stage" id="stage" tabindex="0" role="application" aria-label="Demo clip of a bouncing tennis ball. Touch it to slow it down, or hold the space bar. Left arrow goes back 3 seconds.">
           <video id="v" poster="poster.jpg" playsinline muted loop autoplay preload="auto" disablepictureinpicture></video>
           <canvas id="cv"></canvas>
           <div class="shade"></div>
@@ -476,7 +476,7 @@ h2 { font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 60
 
   // The engine decodes frames itself and paints them, so touch answers on the next screen refresh.
   // Where a browser cannot do that, or the engine fails, the browser's own video player takes over.
-  var eng = null, srcUrl = 'forehand.mp4', noPaint = 0;
+  var eng = null, srcUrl = 'demo.mp4', noPaint = 0;
   var canEngine = 'VideoDecoder' in window && 'EncodedVideoChunk' in window && typeof createEngine === 'function';
 
   function useVideo(at) {
